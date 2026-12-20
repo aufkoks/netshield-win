@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use contracts::{
     default_bypass_entries, default_filter_lists, default_user_rules, AppConfig, ContractError,
-    UserRuleKind,
+    UserRuleKind, DEFAULT_PROXY_OVERRIDE,
 };
 
 pub const CONFIG_FILE_NAME: &str = "config.json";
@@ -79,6 +79,36 @@ impl ConfigStore {
             }
 
             cfg.schema_version = 4;
+            migrated = true;
+        }
+
+        // Einmalige Migration auf schema_version 5:
+        // Ergänzt direkte Windows-ProxyOverride-Ausnahmen (0 ms Proxy-Hop für Discord VC,
+        // TeamSpeak, Steam, Riot, Battle.net & Spotify) ohne eigene Einträge zu verlieren.
+        if cfg.schema_version < 5 {
+            let mut parts: Vec<String> = cfg
+                .settings
+                .proxy_override
+                .split(';')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("<local>"))
+                .collect();
+            let mut seen: HashSet<String> =
+                parts.iter().map(|s| s.to_ascii_lowercase()).collect();
+
+            for item in DEFAULT_PROXY_OVERRIDE.split(';') {
+                let trimmed = item.trim();
+                if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("<local>") {
+                    continue;
+                }
+                let lower = trimmed.to_ascii_lowercase();
+                if seen.insert(lower) {
+                    parts.push(trimmed.to_string());
+                }
+            }
+            parts.push("<local>".to_string());
+            cfg.settings.proxy_override = parts.join(";");
+            cfg.schema_version = 5;
             migrated = true;
         }
 
@@ -242,7 +272,7 @@ mod tests {
             .collect();
         assert_eq!(rules.len(), rule_ids.len(), "Doppelte Whitelist-IDs gefunden");
         assert_eq!(rules.len(), rule_domains.len(), "Doppelte Whitelist-Domains gefunden");
-        assert_eq!(AppConfig::default().schema_version, 4);
+        assert_eq!(AppConfig::default().schema_version, 5);
     }
 
     #[test]
@@ -268,7 +298,15 @@ mod tests {
         store.save(&v1).unwrap();
 
         let migrated_v1 = store.load_or_default().unwrap();
-        assert_eq!(migrated_v1.schema_version, 4);
+        assert_eq!(migrated_v1.schema_version, 5);
+        assert!(migrated_v1
+            .settings
+            .proxy_override
+            .contains("*.discord.media"));
+        assert!(migrated_v1
+            .settings
+            .proxy_override
+            .ends_with("<local>"));
 
         for pattern in [
             "*.spotify.com",
@@ -334,7 +372,7 @@ mod tests {
         store.save(&v2).unwrap();
 
         let migrated_v2 = store.load_or_default().unwrap();
-        assert_eq!(migrated_v2.schema_version, 4);
+        assert_eq!(migrated_v2.schema_version, 5);
         assert!(migrated_v2
             .bypass_entries
             .iter()
@@ -363,7 +401,7 @@ mod tests {
         store.save(&edited).unwrap();
 
         let reloaded = store.load_or_default().unwrap();
-        assert_eq!(reloaded.schema_version, 4);
+        assert_eq!(reloaded.schema_version, 5);
         assert!(!reloaded
             .user_rules
             .iter()

@@ -129,7 +129,7 @@ pub struct AppConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            schema_version: 4,
+            schema_version: 5,
             settings: AppSettings::default(),
             filter_lists: default_filter_lists(),
             user_rules: default_user_rules(),

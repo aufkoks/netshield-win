@@ -7,7 +7,7 @@ use crate::ContractError;
 
 pub const DEFAULT_PROXY_PORT: u16 = 8888;
 pub const DEFAULT_CONTROL_PIPE_NAME: &str = r"\\.\pipe\NetShieldWin-Control";
-pub const DEFAULT_PROXY_OVERRIDE: &str = "localhost;127.0.0.1;::1;<local>";
+pub const DEFAULT_PROXY_OVERRIDE: &str = "localhost;127.0.0.1;::1;*.discord.com;*.discord.gg;*.discord.media;*.discordapp.com;*.discordapp.net;*.teamspeak.com;*.myteamspeak.com;*.steampowered.com;*.steamcontent.com;*.steamserver.net;*.riotgames.com;*.battle.net;*.spotify.com;*.scdn.co;<local>";
 
 /// Typ-sichere Loopback-Adresse, die ausschließlich `127.0.0.1:<port>` zulässt.
 /// Das Binden an `0.0.0.0` oder externe Interfaces ist auf Typ-Ebene ausgeschlossen.

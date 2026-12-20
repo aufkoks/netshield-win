@@ -88,7 +88,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "app-runtime"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -510,7 +510,7 @@ checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
 
 [[package]]
 name = "contracts"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1045,7 +1045,7 @@ dependencies = [
 
 [[package]]
 name = "filter-engine"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "adblock",
  "async-trait",
@@ -2294,7 +2294,7 @@ dependencies = [
 
 [[package]]
 name = "netshield-desktop"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "app-runtime",
  "contracts",
@@ -2915,7 +2915,7 @@ dependencies = [
 
 [[package]]
 name = "proxy-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "bytes",
@@ -4110,7 +4110,7 @@ dependencies = [
 
 [[package]]
 name = "tls-ca"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "bytes",
@@ -4745,7 +4745,7 @@ dependencies = [
 
 [[package]]
 name = "win-sysproxy"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "contracts",
