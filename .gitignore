@@ -1,4 +1,3 @@
-# Build & package outputs
 /target
 /dist
 **/target
@@ -6,17 +5,10 @@
 **/.next
 **/out
 *.log
-Thumbs.db
-
-# Keys, certificates & local secrets (NEVER commit!)
 *.key
 *.pem
 *.cer
 *.pfx
 *.p12
-*.dpapi
-
-# Local runtime state
 proxy-backup.json
-config.json
-updater.json
+.DS_Store
