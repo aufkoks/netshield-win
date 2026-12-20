@@ -1,0 +1,21 @@
+[package]
+name = "integration-tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+app-runtime.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+contracts.workspace = true
+filter-engine.workspace = true
+flate2 = "1"
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+serde_json.workspace = true
+tls-ca.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+win-sysproxy.workspace = true

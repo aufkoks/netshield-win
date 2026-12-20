@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NetShieldWin</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app">
+      <!-- Header -->
+      <header class="header">
+        <div class="brand">
+          <svg
+            class="brand-icon"
+            viewBox="0 0 100 100"
+            width="24"
+            height="24"
+            role="img"
+            aria-label="NetShieldWin"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <linearGradient id="nsShieldGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fc5c5c" />
+                <stop offset="100%" stop-color="#e63838" />
+              </linearGradient>
+              <linearGradient id="nsCoreGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#262629" />
+                <stop offset="100%" stop-color="#18181b" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M18 6 H82 A7 7 0 0 1 89 13 L87 46 C85 68 70 83 50 94 C30 83 15 68 13 46 L11 13 A7 7 0 0 1 18 6 Z"
+              fill="url(#nsShieldGrad)"
+            />
+            <path
+              d="M24 15 H76 A4 4 0 0 1 80 19 L78 45 C76 63 65 75 50 84 C35 75 24 63 22 45 L20 19 A4 4 0 0 1 24 15 Z"
+              fill="url(#nsCoreGrad)"
+            />
+            <path
+              d="M31.5 60.5 V24.5 H40.4 L60 49.8 V24.5 H68.5 V60.5 H59.6 L40 35.2 V60.5 Z"
+              fill="#ffffff"
+            />
+          </svg>
+          <div class="brand-text">
+            <h1 class="brand-title">NetShieldWin</h1>
+            <span class="brand-subtitle">Lokaler Schutz-Proxy</span>
+          </div>
+        </div>
+        <div class="header-right">
+          <span id="connectionPill" class="status-pill status-pill--offline" title="Verbindungsstatus">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="connectionLabel">Prüfe…</span>
+          </span>
+          <button
+            id="refreshBtn"
+            class="icon-btn"
+            type="button"
+            title="Status aktualisieren"
+            aria-label="Status aktualisieren"
+          >
+            ↻
+          </button>
+        </div>
+      </header>
+
+      <!-- Fehler- / Toast-Hinweis -->
+      <div id="errorBanner" class="banner banner--error hidden" role="alert"></div>
+
+      <!-- Offline-Karte (App nicht gestartet) -->
+      <section id="offlineCard" class="card card--offline hidden" aria-live="polite">
+        <div class="offline-header">
+          <span class="offline-badge">OFFLINE</span>
+          <h2 class="card-title">NetShieldWin nicht gestartet</h2>
+        </div>
+        <p id="offlineMessage" class="muted-text">
+          Die NetShieldWin Desktop-App reagiert nicht auf die lokale Named Pipe. Bitte starte
+          NetShieldWin und verbinde dich erneut.
+        </p>
+        <button id="reconnectBtn" class="btn btn--primary btn--full" type="button">
+          Erneut verbinden
+        </button>
+      </section>
+
+      <!-- Globale Steuerung -->
+      <section id="globalCard" class="card">
+        <div class="card-header">
+          <div class="card-heading">
+            <h2 class="card-title">Globaler Schutz</h2>
+            <span id="modeSubtitle" class="muted-text">Lade Status…</span>
+          </div>
+          <span id="globalBlockedBadge" class="metric-chip" title="Gesamt blockierte Anfragen">
+            0 blockiert
+          </span>
+        </div>
+
+        <div class="action-row">
+          <button id="toggleProtectionBtn" class="btn btn--primary" type="button" disabled>
+            Schutz Aus
+          </button>
+          <button id="pauseResumeBtn" class="btn btn--secondary" type="button" disabled>
+            5 Min pausieren
+          </button>
+        </div>
+      </section>
+
+      <!-- Aktive Domain-Kachel -->
+      <section id="domainCard" class="card">
+        <div class="card-header">
+          <div class="card-heading">
+            <span class="section-eyebrow">Aktiver Tab</span>
+            <h2 id="activeDomain" class="domain-name mono">—</h2>
+          </div>
+          <button
+            id="reloadTabBtn"
+            class="btn btn--subtle btn--xs"
+            type="button"
+            title="Aktuellen Tab neu laden"
+            disabled
+          >
+            Tab neu laden
+          </button>
+        </div>
+
+        <div id="noDomainNotice" class="empty-notice hidden">
+          Interne Browser-Seite — für diese Ansicht sind keine Domain-Regeln verfügbar.
+        </div>
+
+        <div id="domainControls">
+          <!-- KPI-Kacheln -->
+          <div class="kpi-grid">
+            <div class="kpi-tile">
+              <span class="kpi-label">Blockiert</span>
+              <span id="statBlocked" class="kpi-value kpi-value--red">0</span>
+            </div>
+            <div class="kpi-tile">
+              <span class="kpi-label">Erlaubt</span>
+              <span id="statAllowed" class="kpi-value kpi-value--green">0</span>
+            </div>
+            <div class="kpi-tile">
+              <span class="kpi-label">Bypass</span>
+              <span id="statBypassed" class="kpi-value kpi-value--blue">0</span>
+            </div>
+          </div>
+
+          <!-- 1-Klick-Schalter -->
+          <div class="toggle-list">
+            <label class="toggle-row" for="toggleAllowAds">
+              <span class="toggle-copy">
+                <span class="toggle-label">Werbung auf dieser Seite erlauben</span>
+                <span class="toggle-hint">Domain auf die Ausnahmeliste setzen</span>
+              </span>
+              <span class="switch">
+                <input id="toggleAllowAds" type="checkbox" disabled />
+                <span class="switch-slider"></span>
+              </span>
+            </label>
+
+            <label class="toggle-row" for="toggleHttpsBypass">
+              <span class="toggle-copy">
+                <span class="toggle-label">HTTPS-Bypass für diese Domain</span>
+                <span class="toggle-hint">TLS-Inspektion direkt durchleiten</span>
+              </span>
+              <span class="switch">
+                <input id="toggleHttpsBypass" type="checkbox" disabled />
+                <span class="switch-slider"></span>
+              </span>
+            </label>
+
+            <label class="toggle-row" for="toggleBlockDomain">
+              <span class="toggle-copy">
+                <span class="toggle-label">Domain blockieren</span>
+                <span class="toggle-hint">Alle Anfragen an diese Domain sperren</span>
+              </span>
+              <span class="switch switch--danger">
+                <input id="toggleBlockDomain" type="checkbox" disabled />
+                <span class="switch-slider"></span>
+              </span>
+            </label>
+
+            <label class="toggle-row" for="toggleCosmetic">
+              <span class="toggle-copy">
+                <span class="toggle-label">Kosmetisches Filtern auf dieser Seite</span>
+                <span id="cosmeticHint" class="toggle-hint">Werbe-Elemente per CSS ausblenden</span>
+              </span>
+              <span class="switch">
+                <input id="toggleCosmetic" type="checkbox" disabled />
+                <span class="switch-slider"></span>
+              </span>
+            </label>
+          </div>
+
+          <!-- Auto-Reload Option -->
+          <label class="checkbox-row" for="autoReloadCheckbox">
+            <input id="autoReloadCheckbox" type="checkbox" checked />
+            <span>Tab nach Regeländerung automatisch neu laden</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Twitch-Schutz (TTV-AB Modul, auch ohne Desktop-App nutzbar) -->
+      <section id="twitchCard" class="card">
+        <div class="card-header">
+          <div class="card-heading">
+            <div class="twitch-title-row">
+              <h2 class="card-title">Twitch-Schutz</h2>
+              <span id="twitchStatusBadge" class="metric-chip metric-chip--twitch">Aktiv</span>
+            </div>
+            <span id="twitchSubtitle" class="muted-text">SSAI-Werbung &amp; Purple Screen</span>
+          </div>
+          <button
+            id="twitchResetBtn"
+            class="btn btn--subtle btn--xs"
+            type="button"
+            title="Twitch-Statistik & Badges zurücksetzen"
+          >
+            Reset
+          </button>
+        </div>
+
+        <div class="toggle-list">
+          <label class="toggle-row" for="toggleTwitchAdblock">
+            <span class="toggle-copy">
+              <span class="toggle-label">Twitch-Adblock</span>
+              <span class="toggle-hint">Werbesegmente ersetzen &amp; Popups blocken</span>
+            </span>
+            <span class="switch">
+              <input id="toggleTwitchAdblock" type="checkbox" checked />
+              <span class="switch-slider"></span>
+            </span>
+          </label>
+
+          <label class="toggle-row" for="toggleTwitchPromoBanners">
+            <span class="toggle-copy">
+              <span class="toggle-label">Promo-Banner ausblenden</span>
+              <span class="toggle-hint">Untere Twitch-Banner per CSS verstecken</span>
+            </span>
+            <span class="switch">
+              <input id="toggleTwitchPromoBanners" type="checkbox" checked />
+              <span class="switch-slider"></span>
+            </span>
+          </label>
+        </div>
+
+        <div class="kpi-grid kpi-grid--two">
+          <div class="kpi-tile">
+            <span class="kpi-label">Blockierte Ads</span>
+            <span id="twitchAdsBlocked" class="kpi-value kpi-value--red">0</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Gesparte Zeit</span>
+            <span id="twitchTimeSaved" class="kpi-value kpi-value--green">00:00</span>
+          </div>
+        </div>
+
+        <div id="twitchBadges" class="achievement-grid" aria-label="Achievement-Badges"></div>
+      </section>
+
+      <!-- Kompaktes Mini-Log -->
+      <section id="logCard" class="card">
+        <div class="card-header">
+          <h2 class="card-title">Letzte Anfragen</h2>
+          <span id="eventCountBadge" class="metric-chip metric-chip--neutral">0</span>
+        </div>
+        <div id="eventList" class="event-list">
+          <div class="empty-notice">Noch keine Anfragen für diese Domain.</div>
+        </div>
+      </section>
+
+      <!-- Footer -->
+      <footer class="footer">
+        <span id="footerProxy" class="mono">127.0.0.1</span>
+        <span id="footerRules" class="muted-text">—</span>
+      </footer>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

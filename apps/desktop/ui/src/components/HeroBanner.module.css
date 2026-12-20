@@ -1,0 +1,155 @@
+.bannerContainer {
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--mantine-color-dark-4);
+  background: linear-gradient(
+    130deg,
+    #fa52521f 0%,
+    var(--mantine-color-dark-6) 38%,
+    var(--mantine-color-dark-6) 100%
+  );
+
+  @mixin light {
+    border: 1px solid var(--mantine-color-gray-3);
+    background: linear-gradient(
+      130deg,
+      #fa52521f 0%,
+      var(--mantine-color-gray-1) 38%,
+      var(--mantine-color-gray-2) 100%
+    );
+  }
+}
+
+.bannerActive {
+  background: linear-gradient(
+    130deg,
+    rgba(250, 82, 82, 0.14) 0%,
+    var(--mantine-color-dark-6) 40%,
+    var(--mantine-color-dark-6) 100%
+  );
+
+  @mixin light {
+    background: linear-gradient(
+      130deg,
+      rgba(250, 82, 82, 0.12) 0%,
+      var(--mantine-color-gray-0) 42%,
+      var(--mantine-color-gray-1) 100%
+    );
+  }
+}
+
+.bannerPaused {
+  background: linear-gradient(
+    130deg,
+    rgba(250, 176, 5, 0.18) 0%,
+    var(--mantine-color-dark-6) 40%,
+    var(--mantine-color-dark-6) 100%
+  );
+
+  @mixin light {
+    background: linear-gradient(
+      130deg,
+      rgba(250, 176, 5, 0.16) 0%,
+      var(--mantine-color-gray-0) 42%,
+      var(--mantine-color-gray-1) 100%
+    );
+  }
+}
+
+.bannerStopped {
+  background: linear-gradient(
+    130deg,
+    rgba(224, 49, 49, 0.22) 0%,
+    var(--mantine-color-dark-6) 40%,
+    var(--mantine-color-dark-6) 100%
+  );
+
+  @mixin light {
+    background: linear-gradient(
+      130deg,
+      rgba(224, 49, 49, 0.18) 0%,
+      var(--mantine-color-gray-0) 42%,
+      var(--mantine-color-gray-1) 100%
+    );
+  }
+}
+
+.scrollContainer {
+  height: 145%;
+  top: -22%;
+  right: 2%;
+  transform: rotateZ(10deg);
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+.iconTile {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--mantine-color-dark-7);
+  border: 1px solid var(--mantine-color-dark-4);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+
+  @mixin light {
+    background-color: var(--mantine-color-white);
+    border: 1px solid var(--mantine-color-gray-3);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  }
+}
+
+.marqueeTrack {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+
+.marqueeGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  flex-shrink: 0;
+}
+
+@keyframes scrollingUp {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+@keyframes scrollingDown {
+  0% {
+    transform: translate3d(0, -50%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.scrollAnimationUp {
+  animation: scrollingUp 26s linear infinite;
+}
+
+.scrollAnimationDown {
+  animation: scrollingDown 30s linear infinite;
+}
+
+.scrollAnimationUpSlow {
+  animation: scrollingUp 28s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrollAnimationUp,
+  .scrollAnimationDown,
+  .scrollAnimationUpSlow {
+    animation: none !important;
+  }
+}

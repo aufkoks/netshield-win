@@ -1,0 +1,18 @@
+[package]
+name = "app-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+contracts.workspace = true
+filter-engine.workspace = true
+proxy-core.workspace = true
+serde_json.workspace = true
+tls-ca.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+win-sysproxy.workspace = true

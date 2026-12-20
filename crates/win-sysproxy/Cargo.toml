@@ -1,0 +1,17 @@
+[package]
+name = "win-sysproxy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+contracts.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+winreg.workspace = true
+windows-sys.workspace = true
+
+[dev-dependencies]
+uuid.workspace = true

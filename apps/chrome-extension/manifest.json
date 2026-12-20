@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "NetShieldWin",
+  "version": "0.1.0",
+  "description": "Fernbedienung für NetShieldWin — systemweiter Windows-Ad- & Tracker-Blocker.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4i3OwcYzn4Qn6sQiiuxUZfqPEMyvs86wyUsVc9gvVEUTd8+QE6PrZIQ3M7lwoSWMF/5xWoVX/VNvN3UAtUMjr1yBkK4UmYmZrpL9y5yC8ICZjut5HgOz7ONLlUUbXFKXdcDKvtGDIWtRruZGePt/Ix+8FcV1K0mASue+TWJcJel3If4fUsHyoxI1u4ZhldMXIry3OBYXSCJIvwjpMupOjYZWltBXwMb/AEMD+sOPHaZeLnO4P3ID4t84PXbzTmaGPcG6rXFb1QhKugrM0J7vdfqtefvkjmmziSP71qRj/3KEgd1efo7UgsPs0SEfislmxbqhw2GlyYHS8M7NUucBeQIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "tabs",
+    "activeTab",
+    "storage"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*.twitch.tv/*"],
+      "js": ["twitch-hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://*.twitch.tv/*"],
+      "js": ["twitch-bridge.js"],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "NetShieldWin",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
