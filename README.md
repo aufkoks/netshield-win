@@ -12,7 +12,7 @@ Schneller, ressourcenschonender und datenschutzfreundlicher **Windows-weiter Ad-
   - **108 Standard-HTTPS-Bypass-Einträge & 46 Whitelist-Regeln** für Online-Banking, Zahlungsanbieter, Windows Update/NCSI, Discord, TeamSpeak, Spotify, Steam, Epic, Battle.net, Riot, EA, Ubisoft, Xbox/Minecraft, Twitch-Chat/Login + automatischer Fallback bei Certificate Pinning.
   - **5-stufiger Windows-Proxy-Crash-Schutz** (atomares Backup, RAII-Guard, Panic-Hook, Win32 Console/Session-Handler, Crash-Recovery beim Start) + eigenständiges `scripts/emergency-proxy-reset.bat`.
 - **Desktop-App (Tauri v2 + Next.js + Mantine v8 im Homarr-Dark-Design):** System-Tray-Icon, Live-Übersicht, Live-Protokoll (1-Klick Zulassen/Blockieren/Bypass), Filterlisten-Manager, Regeln/Bypass-Verwaltung, Einstellungen & **1-Klick GitHub-Release-Updater**.
-- **Chrome MV3 Extension & Native Messaging Bridge:** Sicher verbunden über Windows Named Pipe (`\\.\pipe\NetShieldWin-Control`, kein offener TCP-Steuerport) mit fester Extension-ID, 1-Klick-Installationsbutton in den Einstellungen sowie integriertem **Twitch-Schutz** (HLS-Backup-Stream gegen Purple Screen, Anti-Adblock-/Promo-Banner-Schutz, Statistik & Achievement-Badges).
+- **Chrome MV3 Extension & Native Messaging Bridge:** Sicher verbunden über Windows Named Pipe (`\\.\pipe\NetShieldWin-Control`, kein offener TCP-Steuerport) mit fester Extension-ID und 1-Klick-Installationsbutton in den Einstellungen.
 
 ## Installation
 

@@ -199,64 +199,6 @@
         </div>
       </section>
 
-      <!-- Twitch-Schutz (TTV-AB Modul, auch ohne Desktop-App nutzbar) -->
-      <section id="twitchCard" class="card">
-        <div class="card-header">
-          <div class="card-heading">
-            <div class="twitch-title-row">
-              <h2 class="card-title">Twitch-Schutz</h2>
-              <span id="twitchStatusBadge" class="metric-chip metric-chip--twitch">Aktiv</span>
-            </div>
-            <span id="twitchSubtitle" class="muted-text">SSAI-Werbung &amp; Purple Screen</span>
-          </div>
-          <button
-            id="twitchResetBtn"
-            class="btn btn--subtle btn--xs"
-            type="button"
-            title="Twitch-Statistik & Badges zurücksetzen"
-          >
-            Reset
-          </button>
-        </div>
-
-        <div class="toggle-list">
-          <label class="toggle-row" for="toggleTwitchAdblock">
-            <span class="toggle-copy">
-              <span class="toggle-label">Twitch-Adblock</span>
-              <span class="toggle-hint">Werbesegmente ersetzen &amp; Popups blocken</span>
-            </span>
-            <span class="switch">
-              <input id="toggleTwitchAdblock" type="checkbox" checked />
-              <span class="switch-slider"></span>
-            </span>
-          </label>
-
-          <label class="toggle-row" for="toggleTwitchPromoBanners">
-            <span class="toggle-copy">
-              <span class="toggle-label">Promo-Banner ausblenden</span>
-              <span class="toggle-hint">Untere Twitch-Banner per CSS verstecken</span>
-            </span>
-            <span class="switch">
-              <input id="toggleTwitchPromoBanners" type="checkbox" checked />
-              <span class="switch-slider"></span>
-            </span>
-          </label>
-        </div>
-
-        <div class="kpi-grid kpi-grid--two">
-          <div class="kpi-tile">
-            <span class="kpi-label">Blockierte Ads</span>
-            <span id="twitchAdsBlocked" class="kpi-value kpi-value--red">0</span>
-          </div>
-          <div class="kpi-tile">
-            <span class="kpi-label">Gesparte Zeit</span>
-            <span id="twitchTimeSaved" class="kpi-value kpi-value--green">00:00</span>
-          </div>
-        </div>
-
-        <div id="twitchBadges" class="achievement-grid" aria-label="Achievement-Badges"></div>
-      </section>
-
       <!-- Kompaktes Mini-Log -->
       <section id="logCard" class="card">
         <div class="card-header">

@@ -30,15 +30,6 @@ const els = {
   toggleCosmetic: document.getElementById('toggleCosmetic'),
   cosmeticHint: document.getElementById('cosmeticHint'),
   autoReloadCheckbox: document.getElementById('autoReloadCheckbox'),
-  twitchCard: document.getElementById('twitchCard'),
-  twitchStatusBadge: document.getElementById('twitchStatusBadge'),
-  twitchSubtitle: document.getElementById('twitchSubtitle'),
-  twitchResetBtn: document.getElementById('twitchResetBtn'),
-  toggleTwitchAdblock: document.getElementById('toggleTwitchAdblock'),
-  toggleTwitchPromoBanners: document.getElementById('toggleTwitchPromoBanners'),
-  twitchAdsBlocked: document.getElementById('twitchAdsBlocked'),
-  twitchTimeSaved: document.getElementById('twitchTimeSaved'),
-  twitchBadges: document.getElementById('twitchBadges'),
   logCard: document.getElementById('logCard'),
   eventCountBadge: document.getElementById('eventCountBadge'),
   eventList: document.getElementById('eventList'),
@@ -191,74 +182,6 @@ function renderEvents(events) {
   }
 }
 
-function formatDurationCompact(totalSeconds) {
-  const secs = Math.max(0, Math.floor(Number(totalSeconds) || 0));
-  if (secs >= 3600) {
-    const hours = Math.floor(secs / 3600);
-    const mins = Math.floor((secs % 3600) / 60);
-    return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')} h`;
-  }
-  const mins = Math.floor(secs / 60);
-  const rem = secs % 60;
-  return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-}
-
-function renderTwitchCard(twitch) {
-  if (!twitch || typeof twitch !== 'object') {
-    return;
-  }
-  const settings = twitch.settings || { enabled: true, hidePromoBanners: true };
-  const stats = twitch.stats || { adsBlocked: 0, estimatedSecondsSaved: 0, achievements: [] };
-  const catalog = Array.isArray(twitch.achievementsCatalog) ? twitch.achievementsCatalog : [];
-  const unlocked = new Set(Array.isArray(stats.achievements) ? stats.achievements : []);
-
-  els.toggleTwitchAdblock.checked = Boolean(settings.enabled);
-  els.toggleTwitchPromoBanners.checked = Boolean(settings.hidePromoBanners);
-  els.toggleTwitchAdblock.disabled = busy;
-  els.toggleTwitchPromoBanners.disabled = busy || !settings.enabled;
-  els.twitchResetBtn.disabled = busy || (stats.adsBlocked === 0 && stats.estimatedSecondsSaved === 0);
-
-  els.twitchStatusBadge.classList.remove('metric-chip--twitch-off', 'metric-chip--twitch-paused');
-  if (!settings.enabled) {
-    els.twitchStatusBadge.textContent = 'Aus';
-    els.twitchStatusBadge.classList.add('metric-chip--twitch-off');
-    els.twitchSubtitle.textContent = 'Twitch-Adblock deaktiviert';
-  } else if (twitch.globalPaused || twitch.twitchWhitelisted) {
-    els.twitchStatusBadge.textContent = 'Pausiert';
-    els.twitchStatusBadge.classList.add('metric-chip--twitch-paused');
-    els.twitchSubtitle.textContent = twitch.twitchWhitelisted
-      ? 'Pausiert · twitch.tv erlaubt'
-      : 'Pausiert durch NetShieldWin';
-  } else {
-    els.twitchStatusBadge.textContent = 'Aktiv';
-    els.twitchSubtitle.textContent = 'SSAI-Werbung & Purple Screen';
-  }
-
-  els.twitchAdsBlocked.textContent = formatNumber(stats.adsBlocked);
-  els.twitchTimeSaved.textContent = formatDurationCompact(stats.estimatedSecondsSaved);
-
-  els.twitchBadges.replaceChildren();
-  for (const item of catalog) {
-    const isUnlocked = unlocked.has(item.id);
-    const badge = document.createElement('span');
-    badge.className = isUnlocked
-      ? 'achievement-badge achievement-badge--unlocked'
-      : 'achievement-badge';
-    badge.title = isUnlocked ? `${item.label} (freigeschaltet)` : `${item.label} (noch gesperrt)`;
-
-    const icon = document.createElement('span');
-    icon.className = 'achievement-badge__icon';
-    icon.textContent = item.icon || '★';
-
-    const label = document.createElement('span');
-    label.textContent = item.label;
-
-    badge.appendChild(icon);
-    badge.appendChild(label);
-    els.twitchBadges.appendChild(badge);
-  }
-}
-
 function renderSnapshot(snapshot) {
   currentSnapshot = snapshot;
   if (!snapshot) {
@@ -266,7 +189,6 @@ function renderSnapshot(snapshot) {
   }
 
   els.autoReloadCheckbox.checked = Boolean(snapshot.autoReload);
-  renderTwitchCard(snapshot.twitch);
 
   const isConnected = Boolean(snapshot.connected && snapshot.status);
   const status = snapshot.status;
@@ -539,55 +461,6 @@ els.reloadTabBtn.addEventListener('click', async () => {
     return;
   }
   await sendBgMessage({ type: 'RELOAD_ACTIVE_TAB', tabId: currentSnapshot.tabId });
-});
-
-async function updateTwitchSettings(partial) {
-  if (busy) {
-    return;
-  }
-  busy = true;
-  showError('');
-  try {
-    const resp = await sendBgMessage({ type: 'SET_TWITCH_SETTINGS', settings: partial });
-    if (resp && resp.snapshot) {
-      renderSnapshot(resp.snapshot);
-    }
-    if (!resp || !resp.ok) {
-      showError((resp && resp.error) || 'Twitch-Einstellung konnte nicht gespeichert werden.');
-    }
-  } finally {
-    busy = false;
-    if (currentSnapshot) {
-      renderSnapshot(currentSnapshot);
-    }
-  }
-}
-
-els.toggleTwitchAdblock.addEventListener('change', async () => {
-  await updateTwitchSettings({ enabled: els.toggleTwitchAdblock.checked });
-});
-
-els.toggleTwitchPromoBanners.addEventListener('change', async () => {
-  await updateTwitchSettings({ hidePromoBanners: els.toggleTwitchPromoBanners.checked });
-});
-
-els.twitchResetBtn.addEventListener('click', async () => {
-  if (busy) {
-    return;
-  }
-  busy = true;
-  showError('');
-  try {
-    const resp = await sendBgMessage({ type: 'RESET_TWITCH_STATS' });
-    if (resp && resp.snapshot) {
-      renderSnapshot(resp.snapshot);
-    }
-  } finally {
-    busy = false;
-    if (currentSnapshot) {
-      renderSnapshot(currentSnapshot);
-    }
-  }
 });
 
 window.addEventListener('unload', () => {

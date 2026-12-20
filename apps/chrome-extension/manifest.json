@@ -13,20 +13,6 @@
   "background": {
     "service_worker": "background.js"
   },
-  "content_scripts": [
-    {
-      "matches": ["https://*.twitch.tv/*"],
-      "js": ["twitch-hook.js"],
-      "run_at": "document_start",
-      "world": "MAIN"
-    },
-    {
-      "matches": ["https://*.twitch.tv/*"],
-      "js": ["twitch-bridge.js"],
-      "run_at": "document_start",
-      "world": "ISOLATED"
-    }
-  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "NetShieldWin",

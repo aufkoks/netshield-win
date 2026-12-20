@@ -8,34 +8,6 @@ const MIN_RECONNECT_DELAY_MS = 2000;
 const MAX_RECONNECT_DELAY_MS = 15000;
 const DEFAULT_EVENT_LIMIT = 8;
 
-const DEFAULT_TWITCH_SETTINGS = {
-  enabled: true,
-  hidePromoBanners: true,
-};
-
-const DEFAULT_TWITCH_STATS = {
-  adsBlocked: 0,
-  estimatedSecondsSaved: 0,
-  lastBlockedAt: null,
-  achievements: [],
-};
-
-const TWITCH_ACHIEVEMENTS = [
-  { id: 'first_block', label: 'Erster Block', icon: '★', check: (s) => s.adsBlocked >= 1 },
-  { id: 'ten_ads', label: '10 Ads blockiert', icon: '🛡', check: (s) => s.adsBlocked >= 10 },
-  { id: 'fifty_ads', label: '50 Ads blockiert', icon: '⚡', check: (s) => s.adsBlocked >= 50 },
-  { id: 'ten_mins', label: '10 Min gespart', icon: '⏱', check: (s) => s.estimatedSecondsSaved >= 600 },
-  { id: 'one_hour', label: '1 Std gespart', icon: '👑', check: (s) => s.estimatedSecondsSaved >= 3600 },
-];
-
-const TWITCH_ACHIEVEMENTS_CATALOG = TWITCH_ACHIEVEMENTS.map(({ id, label, icon }) => ({
-  id,
-  label,
-  icon,
-}));
-
-const SECONDS_SAVED_PER_AD_BREAK = 30;
-
 let nativePort = null;
 let requestCounter = 0;
 let reconnectTimer = null;
@@ -312,131 +284,6 @@ async function getAutoReloadPref() {
   }
 }
 
-function normalizeTwitchSettings(raw) {
-  const src = raw && typeof raw === 'object' ? raw : {};
-  return {
-    enabled: typeof src.enabled === 'boolean' ? src.enabled : DEFAULT_TWITCH_SETTINGS.enabled,
-    hidePromoBanners:
-      typeof src.hidePromoBanners === 'boolean'
-        ? src.hidePromoBanners
-        : DEFAULT_TWITCH_SETTINGS.hidePromoBanners,
-  };
-}
-
-function computeUnlockedAchievements(stats) {
-  const existing = new Set(Array.isArray(stats.achievements) ? stats.achievements : []);
-  for (const def of TWITCH_ACHIEVEMENTS) {
-    if (def.check(stats)) {
-      existing.add(def.id);
-    }
-  }
-  return TWITCH_ACHIEVEMENTS.map((d) => d.id).filter((id) => existing.has(id));
-}
-
-function normalizeTwitchStats(raw) {
-  const src = raw && typeof raw === 'object' ? raw : {};
-  const stats = {
-    adsBlocked: Math.max(0, Math.floor(Number(src.adsBlocked) || 0)),
-    estimatedSecondsSaved: Math.max(0, Math.floor(Number(src.estimatedSecondsSaved) || 0)),
-    lastBlockedAt: typeof src.lastBlockedAt === 'string' ? src.lastBlockedAt : null,
-    achievements: Array.isArray(src.achievements) ? src.achievements.slice() : [],
-  };
-  stats.achievements = computeUnlockedAchievements(stats);
-  return stats;
-}
-
-async function getTwitchStorage() {
-  try {
-    const stored = await chrome.storage.local.get({
-      twitchSettings: DEFAULT_TWITCH_SETTINGS,
-      twitchStats: DEFAULT_TWITCH_STATS,
-    });
-    return {
-      settings: normalizeTwitchSettings(stored.twitchSettings),
-      stats: normalizeTwitchStats(stored.twitchStats),
-    };
-  } catch {
-    return {
-      settings: { ...DEFAULT_TWITCH_SETTINGS },
-      stats: { ...DEFAULT_TWITCH_STATS },
-    };
-  }
-}
-
-function isTwitchDomain(domain) {
-  return Boolean(domain && (domain === 'twitch.tv' || domain.endsWith('.twitch.tv')));
-}
-
-async function resolveTwitchContext(knownStatus, knownDomain, knownDomainStats) {
-  const { settings, stats } = await getTwitchStorage();
-  const status = knownStatus !== undefined ? knownStatus : connectionState.lastStatus;
-
-  const globalPaused = Boolean(
-    connectionState.connected &&
-      status &&
-      status.mode &&
-      (status.mode.state === 'paused' || status.mode.state === 'stopped')
-  );
-
-  let twitchWhitelisted = false;
-  if (connectionState.connected) {
-    if (isTwitchDomain(knownDomain) && knownDomainStats) {
-      twitchWhitelisted = Boolean(knownDomainStats.is_whitelisted);
-    } else {
-      const resp = await sendControlCommand({ type: 'get_domain_stats', domain: 'twitch.tv' });
-      if (resp && resp.ok && resp.payload && resp.payload.type === 'domain_stats') {
-        twitchWhitelisted = Boolean(resp.payload.data && resp.payload.data.is_whitelisted);
-      }
-    }
-  }
-
-  return {
-    enabled: settings.enabled,
-    hidePromoBanners: settings.hidePromoBanners,
-    globalPaused,
-    twitchWhitelisted,
-    settings,
-    stats,
-    achievementsCatalog: TWITCH_ACHIEVEMENTS_CATALOG,
-  };
-}
-
-async function broadcastTwitchState(context) {
-  try {
-    const tabs = await chrome.tabs.query({ url: 'https://*.twitch.tv/*' });
-    for (const tab of tabs) {
-      if (tab && typeof tab.id === 'number') {
-        chrome.tabs.sendMessage(
-          tab.id,
-          { type: 'TWITCH_STATE_UPDATED', context },
-          () => {
-            void chrome.runtime.lastError;
-          }
-        );
-      }
-    }
-  } catch {
-    // Keine passenden Twitch-Tabs oder API vorübergehend nicht bereit
-  }
-}
-
-async function recordTwitchAdBlocked(payload) {
-  const { settings, stats } = await getTwitchStorage();
-  const extraSeconds = Math.max(
-    1,
-    Math.min(300, Math.floor(Number(payload && payload.estimatedSecondsSaved) || SECONDS_SAVED_PER_AD_BREAK))
-  );
-  const nextStats = {
-    adsBlocked: stats.adsBlocked + 1,
-    estimatedSecondsSaved: stats.estimatedSecondsSaved + extraSeconds,
-    lastBlockedAt: new Date().toISOString(),
-    achievements: stats.achievements.slice(),
-  };
-  nextStats.achievements = computeUnlockedAchievements(nextStats);
-  await chrome.storage.local.set({ twitchStats: nextStats });
-  return { settings, stats: nextStats };
-}
-
 async function buildSnapshot(includeEvents) {
   const [tab, autoReload] = await Promise.all([getActiveTab(), getAutoReloadPref()]);
   const tabId = tab && typeof tab.id === 'number' ? tab.id : null;
@@ -445,7 +292,6 @@ async function buildSnapshot(includeEvents) {
   const statusResp = await sendControlCommand({ type: 'get_status' });
   if (!statusResp.ok || !statusResp.payload || statusResp.payload.type !== 'status') {
     await applyBadge(tabId, null, null);
-    const twitch = await resolveTwitchContext(null, domain, null);
     return {
       connected: false,
       hostInstalled: connectionState.hostInstalled,
@@ -456,7 +302,6 @@ async function buildSnapshot(includeEvents) {
       domainStats: null,
       events: [],
       autoReload,
-      twitch,
     };
   }
 
@@ -488,7 +333,6 @@ async function buildSnapshot(includeEvents) {
   }
 
   await applyBadge(tabId, status, domainStats);
-  const twitch = await resolveTwitchContext(status, domain, domainStats);
 
   return {
     connected: true,
@@ -500,7 +344,6 @@ async function buildSnapshot(includeEvents) {
     domainStats,
     events,
     autoReload,
-    twitch,
   };
 }
 
@@ -565,45 +408,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         }
         const cmdResp = await sendControlCommand(message.command);
         const snapshot = await buildSnapshot(true);
-        if (snapshot && snapshot.twitch) {
-          broadcastTwitchState(snapshot.twitch).catch(() => {});
-        }
         sendResponse({
           ok: cmdResp.ok,
           error: cmdResp.error,
           snapshot,
         });
-        break;
-      }
-      case 'GET_TWITCH_CONTEXT': {
-        const context = await resolveTwitchContext();
-        sendResponse({ ok: true, context });
-        break;
-      }
-      case 'TWITCH_AD_BLOCKED': {
-        const result = await recordTwitchAdBlocked(message.payload);
-        sendResponse({ ok: true, stats: result.stats });
-        break;
-      }
-      case 'SET_TWITCH_SETTINGS': {
-        const { settings } = await getTwitchStorage();
-        const nextSettings = normalizeTwitchSettings({
-          ...settings,
-          ...(message.settings && typeof message.settings === 'object' ? message.settings : {}),
-        });
-        await chrome.storage.local.set({ twitchSettings: nextSettings });
-        const snapshot = await buildSnapshot(true);
-        if (snapshot && snapshot.twitch) {
-          await broadcastTwitchState(snapshot.twitch);
-        }
-        sendResponse({ ok: true, settings: nextSettings, snapshot });
-        break;
-      }
-      case 'RESET_TWITCH_STATS': {
-        const resetStats = { ...DEFAULT_TWITCH_STATS, achievements: [] };
-        await chrome.storage.local.set({ twitchStats: resetStats });
-        const snapshot = await buildSnapshot(true);
-        sendResponse({ ok: true, stats: resetStats, snapshot });
         break;
       }
       case 'RECONNECT': {
