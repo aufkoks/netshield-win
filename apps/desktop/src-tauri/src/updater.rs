@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 pub const CURRENT_APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const UPDATER_CONFIG_FILE: &str = "updater.json";
 pub const DEFAULT_GITHUB_RELEASE_URL: &str =
-    "https://api.github.com/repos/Domox88/netshield-win/releases/latest";
+    "https://api.github.com/repos/aufkoks/netshield-win/releases/latest";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -657,11 +657,11 @@ mod tests {
         assert_eq!(def.source_kind, UpdateSourceKind::GithubRelease);
         assert_eq!(
             def.remote_url,
-            "https://api.github.com/repos/Domox88/netshield-win/releases/latest"
+            "https://api.github.com/repos/aufkoks/netshield-win/releases/latest"
         );
 
         assert!(is_allowed_remote_url(
-            "https://api.github.com/repos/Domox88/netshield-win/releases/latest"
+            "https://api.github.com/repos/aufkoks/netshield-win/releases/latest"
         ));
         assert!(is_allowed_remote_url("http://127.0.0.1:8080/release.json"));
         assert!(is_allowed_remote_url("http://localhost:3000/release.json"));

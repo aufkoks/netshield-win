@@ -16,7 +16,7 @@ Schneller, ressourcenschonender und datenschutzfreundlicher **Windows-weiter Ad-
 
 ## Installation
 
-1. Lade im Bereich **[Releases](https://github.com/Domox88/netshield-win/releases/latest)** den Installer `NetShieldWin_*_x64-setup.exe` (oder `.msi`) herunter und führe ihn aus.
+1. Lade im Bereich **[Releases](https://github.com/aufkoks/netshield-win/releases/latest)** den Installer `NetShieldWin_*_x64-setup.exe` (oder `.msi`) herunter und führe ihn aus.
 2. Für die Chrome-/Edge-/Brave-Extension: Lade `NetShieldWin_*_chrome-extension.zip` herunter (oder nutze den 1-Klick-Button **„Chrome-Extension installieren“** in den Einstellungen).
 3. Im Notfall (falls Windows-Proxy je hängen bleibt): Doppelklick auf `emergency-proxy-reset.bat`.
 

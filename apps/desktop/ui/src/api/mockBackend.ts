@@ -477,7 +477,7 @@ class MockDesktopBackend {
 
   private updaterConfig: UpdaterConfig = {
     source_kind: "github_release",
-    remote_url: "https://api.github.com/repos/Domox88/netshield-win/releases/latest",
+    remote_url: "https://api.github.com/repos/aufkoks/netshield-win/releases/latest",
     local_dir: "",
   };
 

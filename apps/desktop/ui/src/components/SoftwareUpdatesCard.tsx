@@ -36,7 +36,7 @@ import type {
 export function SoftwareUpdatesCard() {
   const [config, setConfig] = useState<UpdaterConfig>({
     source_kind: "github_release",
-    remote_url: "https://api.github.com/repos/Domox88/netshield-win/releases/latest",
+    remote_url: "https://api.github.com/repos/aufkoks/netshield-win/releases/latest",
     local_dir: "",
   });
   const [checkResult, setCheckResult] = useState<UpdateCheckResult | null>(null);
@@ -250,7 +250,7 @@ export function SoftwareUpdatesCard() {
                   <TextInput
                     size="xs"
                     label="Release-API- oder Manifest-URL"
-                    placeholder="https://api.github.com/repos/Domox88/netshield-win/releases/latest"
+                    placeholder="https://api.github.com/repos/aufkoks/netshield-win/releases/latest"
                     classNames={{ input: "mono-text" }}
                     value={config.remote_url}
                     onChange={(e) => {
