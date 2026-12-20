@@ -129,7 +129,7 @@ pub struct AppConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            schema_version: 3,
+            schema_version: 4,
             settings: AppSettings::default(),
             filter_lists: default_filter_lists(),
             user_rules: default_user_rules(),
@@ -349,6 +349,17 @@ pub fn default_user_rules() -> Vec<UserRule> {
             "builtin-allow-bitwarden-com",
             "bitwarden.com",
             "Passwort-Manager",
+        ),
+        // Cloudflare Challenges & Access (Turnstile / Zero Trust)
+        (
+            "builtin-allow-challenges-cloudflare-com",
+            "challenges.cloudflare.com",
+            "Cloudflare Turnstile / Challenge",
+        ),
+        (
+            "builtin-allow-cloudflareaccess-com",
+            "cloudflareaccess.com",
+            "Cloudflare Access / Auth",
         ),
     ];
 
@@ -1022,6 +1033,27 @@ pub fn default_bypass_entries() -> Vec<BypassEntry> {
             "*.protonmail.com",
             BypassCategory::Auth,
             "Cloud, Dev & Passwort-Manager",
+        ),
+        // Cloudflare Challenges, Access & Dashboard (verhindert Turnstile/WAF-Loops)
+        (
+            "challenges.cloudflare.com",
+            BypassCategory::Auth,
+            "Cloudflare Turnstile / Challenge",
+        ),
+        (
+            "*.cloudflareaccess.com",
+            BypassCategory::Auth,
+            "Cloudflare Access / Auth",
+        ),
+        (
+            "dash.cloudflare.com",
+            BypassCategory::Auth,
+            "Cloudflare Dashboard",
+        ),
+        (
+            "*.cloudflare.com",
+            BypassCategory::Auth,
+            "Cloudflare Dienste",
         ),
     ];
 

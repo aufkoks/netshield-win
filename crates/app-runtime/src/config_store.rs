@@ -47,12 +47,12 @@ impl ConfigStore {
             }
         }
 
-        // Einmalige Migration auf schema_version 3 (v1 -> v3 / v2 -> v3):
-        // Ergänzt fehlende Builtin-Bypass-Einträge (Spotify, Discord, TeamSpeak, Gaming,
-        // Twitch-Chat, Windows-NCSI, Cloud/Passwort-Manager) und fehlende AllowDomain-Einträge
-        // aus default_user_rules(), ohne spätere manuelle Änderungen/Löschungen (ab v3)
-        // zu überschreiben.
-        if cfg.schema_version < 3 {
+        // Einmalige Migration auf schema_version 4 (v1/v2/v3 -> v4):
+        // Ergänzt fehlende Builtin-Bypass-Einträge (inkl. Spotify, Discord, TeamSpeak, Gaming,
+        // Twitch-Chat, Windows-NCSI, Cloud/Passwort-Manager, Cloudflare Challenges/Access) und
+        // fehlende AllowDomain-Einträge aus default_user_rules(), ohne spätere manuelle
+        // Änderungen/Löschungen (ab v4) zu überschreiben.
+        if cfg.schema_version < 4 {
             let existing_bypass: HashSet<String> = cfg
                 .bypass_entries
                 .iter()
@@ -78,7 +78,7 @@ impl ConfigStore {
                 }
             }
 
-            cfg.schema_version = 3;
+            cfg.schema_version = 4;
             migrated = true;
         }
 
@@ -242,7 +242,7 @@ mod tests {
             .collect();
         assert_eq!(rules.len(), rule_ids.len(), "Doppelte Whitelist-IDs gefunden");
         assert_eq!(rules.len(), rule_domains.len(), "Doppelte Whitelist-Domains gefunden");
-        assert_eq!(AppConfig::default().schema_version, 3);
+        assert_eq!(AppConfig::default().schema_version, 4);
     }
 
     #[test]
@@ -268,7 +268,7 @@ mod tests {
         store.save(&v1).unwrap();
 
         let migrated_v1 = store.load_or_default().unwrap();
-        assert_eq!(migrated_v1.schema_version, 3);
+        assert_eq!(migrated_v1.schema_version, 4);
 
         for pattern in [
             "*.spotify.com",
@@ -282,6 +282,8 @@ mod tests {
             "*.1password.com",
             "*.bitwarden.com",
             "*.github.com",
+            "challenges.cloudflare.com",
+            "*.cloudflareaccess.com",
         ] {
             assert!(
                 migrated_v1
@@ -311,6 +313,8 @@ mod tests {
             "builtin-allow-msftconnecttest-com",
             "builtin-allow-1password-com",
             "builtin-allow-bitwarden-com",
+            "builtin-allow-challenges-cloudflare-com",
+            "builtin-allow-cloudflareaccess-com",
         ] {
             assert!(
                 migrated_v1.user_rules.iter().any(|r| r.id == id && r.enabled),
@@ -330,7 +334,7 @@ mod tests {
         store.save(&v2).unwrap();
 
         let migrated_v2 = store.load_or_default().unwrap();
-        assert_eq!(migrated_v2.schema_version, 3);
+        assert_eq!(migrated_v2.schema_version, 4);
         assert!(migrated_v2
             .bypass_entries
             .iter()
@@ -359,7 +363,7 @@ mod tests {
         store.save(&edited).unwrap();
 
         let reloaded = store.load_or_default().unwrap();
-        assert_eq!(reloaded.schema_version, 3);
+        assert_eq!(reloaded.schema_version, 4);
         assert!(!reloaded
             .user_rules
             .iter()

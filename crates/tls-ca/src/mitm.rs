@@ -202,12 +202,14 @@ impl ConnectHandler for MitmConnectHandler {
         let upstream_sender: Arc<AsyncMutex<Option<hyper::client::conn::http1::SendRequest<Full<Bytes>>>>> =
             Arc::new(AsyncMutex::new(None));
         let upstream_tls_config = Arc::clone(&self.upstream_tls_config);
+        let bypass_policy = Arc::clone(&self.bypass_policy);
         let target_host = Arc::new(host);
 
         let service = service_fn(move |req: Request<Incoming>| {
             let bridge = Arc::clone(&http_bridge);
             let upstream_sender = Arc::clone(&upstream_sender);
             let upstream_tls_config = Arc::clone(&upstream_tls_config);
+            let bypass_policy = Arc::clone(&bypass_policy);
             let target_host = Arc::clone(&target_host);
 
             async move {
@@ -216,6 +218,7 @@ impl ConnectHandler for MitmConnectHandler {
                     &target_host,
                     port,
                     bridge,
+                    bypass_policy,
                     upstream_sender,
                     upstream_tls_config,
                 )
@@ -238,11 +241,13 @@ impl ConnectHandler for MitmConnectHandler {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn handle_decrypted_http_request(
     mut req: Request<Incoming>,
     connect_host: &str,
     port: u16,
     http_bridge: Arc<dyn DecryptedHttpBridge>,
+    bypass_policy: Arc<dyn BypassPolicy>,
     upstream_sender: Arc<AsyncMutex<Option<hyper::client::conn::http1::SendRequest<Full<Bytes>>>>>,
     upstream_tls_config: Arc<ClientConfig>,
 ) -> Response<MitmBody> {
@@ -403,12 +408,30 @@ async fn handle_decrypted_http_request(
         match sender.send_request(upstream_req).await {
             Ok(upstream_resp) => {
                 let (resp_parts, resp_body) = upstream_resp.into_parts();
+                let cf_mitigated =
+                    is_cloudflare_challenge_or_waf(resp_parts.status, &resp_parts.headers);
+                if cf_mitigated {
+                    info!(
+                        host = %effective_host,
+                        status = resp_parts.status.as_u16(),
+                        "Cloudflare-Challenge/WAF erkannt -> Auto-Bypass aktiviert (nächster Aufruf nutzt nativen Browser-TLS-Fingerprint)"
+                    );
+                    bypass_policy.record_pinning_failure(&effective_host);
+                    if !connect_host.eq_ignore_ascii_case(&effective_host) {
+                        bypass_policy.record_pinning_failure(connect_host);
+                    }
+                }
                 let mut builder = Response::builder().status(resp_parts.status);
                 for (name, val) in resp_parts.headers.iter() {
                     if is_hop_by_hop_header(name) {
                         continue;
                     }
                     builder = builder.header(name, val);
+                }
+                if cf_mitigated {
+                    // Keep-Alive-MITM-Socket schließen, damit der nächste Request sofort den
+                    // neuen Auto-Bypass (Passthrough mit echtem Browser-TLS) öffnet.
+                    builder = builder.header("connection", "close");
                 }
                 return builder
                     .body(resp_body.boxed())
@@ -710,6 +733,28 @@ fn plain_text_response(status: StatusCode, msg: &str) -> Response<MitmBody> {
         .unwrap()
 }
 
+/// Erkennt Cloudflare-Managed-Challenges (`cf-mitigated: challenge`) und
+/// Cloudflare-WAF-Blocks (`403`/`503` mit `server: cloudflare` + `cf-ray`),
+/// die durch den Rustls-TLS-Fingerprint bei HTTPS-MITM ausgelöst werden können.
+pub(crate) fn is_cloudflare_challenge_or_waf(
+    status: StatusCode,
+    headers: &hyper::HeaderMap,
+) -> bool {
+    if headers.contains_key("cf-mitigated") {
+        return true;
+    }
+    if matches!(status, StatusCode::FORBIDDEN | StatusCode::SERVICE_UNAVAILABLE) {
+        let is_cf_server = headers
+            .get(hyper::header::SERVER)
+            .and_then(|v| v.to_str().ok())
+            .map(|s| s.to_ascii_lowercase().contains("cloudflare"))
+            .unwrap_or(false);
+        let has_cf_ray = headers.contains_key("cf-ray");
+        return is_cf_server && has_cf_ray;
+    }
+    false
+}
+
 fn is_hop_by_hop_header(name: &HeaderName) -> bool {
     matches!(
         name.as_str(),
@@ -723,4 +768,29 @@ fn is_hop_by_hop_header(name: &HeaderName) -> bool {
             | "transfer-encoding"
             | "upgrade"
     )
+}
+
+#[cfg(test)]
+mod cloudflare_tests {
+    use super::*;
+
+    #[test]
+    fn detects_cloudflare_challenge_and_waf_blocks() {
+        let mut h_challenge = hyper::HeaderMap::new();
+        h_challenge.insert("cf-mitigated", HeaderValue::from_static("challenge"));
+        assert!(is_cloudflare_challenge_or_waf(StatusCode::FORBIDDEN, &h_challenge));
+
+        let mut h_waf = hyper::HeaderMap::new();
+        h_waf.insert(hyper::header::SERVER, HeaderValue::from_static("cloudflare"));
+        h_waf.insert("cf-ray", HeaderValue::from_static("8a1b2c3d4e5f-FRA"));
+        assert!(is_cloudflare_challenge_or_waf(StatusCode::FORBIDDEN, &h_waf));
+        assert!(is_cloudflare_challenge_or_waf(StatusCode::SERVICE_UNAVAILABLE, &h_waf));
+        // Normale 200-OK-Antwort hinter Cloudflare darf KEINEN Auto-Bypass auslösen
+        assert!(!is_cloudflare_challenge_or_waf(StatusCode::OK, &h_waf));
+
+        // Nicht-Cloudflare 403 darf KEINEN Auto-Bypass auslösen
+        let mut h_other = hyper::HeaderMap::new();
+        h_other.insert(hyper::header::SERVER, HeaderValue::from_static("nginx"));
+        assert!(!is_cloudflare_challenge_or_waf(StatusCode::FORBIDDEN, &h_other));
+    }
 }
