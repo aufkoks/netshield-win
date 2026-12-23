@@ -1,46 +1,75 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/nopane-logo-dunkel.svg">
-  <img src="assets/brand/nopane-logo-hell.svg" alt="nopane" height="72">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/nopane-logo-dunkel.svg">
+    <img src="assets/brand/nopane-logo-hell.svg" alt="nopane" height="80">
+  </picture>
+</p>
 
-**Nopane – system-wide ad blocker for Windows**
+<p align="center"><b>Nopane – system-wide ad blocker for Windows</b><br>
+English · <a href="README.de.md">Deutsch</a></p>
 
-Not affiliated with Microsoft.
+Nopane blocks ads and trackers for the whole PC, not just inside one browser. Games, launchers, chats and banking are left alone, so they keep working.
 
-Schneller, ressourcenschonender und datenschutzfreundlicher **Windows-weiter Ad- & Tracker-Blocker** auf Betriebssystem-Ebene — unabhängig von Browser-Limits wie Chrome Manifest V3.
+<p align="center"><img src="docs/bilder/overview.webp" alt="Nopane overview" width="820"></p>
 
-## Kernfunktionen
+| Activity | Filter lists |
+|---|---|
+| ![Activity](docs/bilder/activity.webp) | ![Filter lists](docs/bilder/lists.webp) |
+| **Settings** | **Light theme** |
+| ![Settings](docs/bilder/settings.webp) | ![Light theme](docs/bilder/overview-light.webp) |
 
-- **Systemweiter HTTP/HTTPS-Filter-Proxy (`127.0.0.1`):** Strikt nur lokal gebunden (niemals `0.0.0.0`), inkl. vollem **WebSocket (`wss://` / `101 Switching Protocols`)** Upgrade-Support.
-- **Brave `adblock-rust` Filter-Engine:** 20 vorkonfigurierte große Filterlisten (EasyList, EasyPrivacy, EasyList Germany, uBlock Origin, AdGuard, HaGeZi Light/PRO/ULTIMATE/TIF, OISD, Fanboy, Peter Lowe, StevenBlack Hosts) + eigene Listen-URLs, automatischer ETag-Hintergrund-Updater beim Start & periodisch, sowie **`lol_html` kosmetisches Filtern** (standardmäßig EIN, pro Domain & global deaktivierbar).
-- **Sicherheit & Fail-Safe:**
-  - Lokale ECDSA-P256 Root-CA in `%LOCALAPPDATA%\NetShieldWin\ca\` (privater Schlüssel geschützt via Windows **DPAPI CurrentUser** + restriktiver **NTFS-ACL**).
-  - Systemweite 1-Klick-Installation/Deinstallation des öffentlichen Zertifikats in `LocalMachine\ROOT` via On-Demand-UAC (Alltagsbetrieb ohne Admin-Rechte).
-  - **Fester App-Katalog mit 121 Programmen** (Spiele, Launcher, Anti-Cheat, Chat, Streaming, Banking …, u. a. Escape from Tarkov, BattlEye, Twitch-Chat, Discord, Steam): Sie bleiben immer unangetastet. Quelle ist `crates/contracts/data/app_profiles.json`.
-  - **Nur Browser werden entschlüsselt** (Standard). Bei allen anderen Programmen prüft Nopane höchstens die Adresse. Dazu kommt ein automatischer Fallback bei Certificate Pinning.
-  - **5-stufiger Windows-Proxy-Crash-Schutz** (atomares Backup, RAII-Guard, Panic-Hook, Win32 Console/Session-Handler, Crash-Recovery beim Start) + eigenständiges `scripts/emergency-proxy-reset.bat`.
-- **Desktop-App (Tauri v2 + Next.js + Mantine v8, Liquid-Glass-Design, dunkel und hell):** Übersicht, Live-Aktivität, Filterlisten, eigene Regeln, Einstellungen, Tray-Symbol und Updater. „Weniger Effekte“ schaltet Glas und Animationen für schwächere PCs ab.
-- **Sechs Sprachen:** Deutsch, Englisch, Französisch, Spanisch, Polnisch und Türkisch in App, Tray und Erweiterung.
-- **Browser-Erweiterung für Chrome, Edge, Firefox, Brave, Opera und Vivaldi:** Verbunden über Windows Named Pipe (`\\.\pipe\NetShieldWin-Control`, kein offener TCP-Steuerport). Einrichtung in der App unter **Einstellungen → Browser-Erweiterung**.
+<sub>Screenshots show sample data.</sub>
 
-## Installation
+## What it does
 
-1. Lade im Bereich **[Releases](https://github.com/aufkoks/netshield-win/releases/latest)** den Installer `Nopane_*_x64-setup.exe` (oder `.msi`) herunter und führe ihn aus.
-2. Browser-Erweiterung: In Nopane **Einstellungen → Browser-Erweiterung → Einrichten** öffnen und den Schritten folgen. Alles Nötige ist im Installer enthalten.
-3. Im Notfall (falls Windows-Proxy je hängen bleibt): Doppelklick auf `emergency-proxy-reset.bat`.
+- **Blocks ads and trackers** with well-known filter lists such as EasyList, uBlock Origin, AdGuard, HaGeZi and OISD. You can add your own lists and rules.
+- **Closes the gaps** that blocked ads would leave on websites.
+- **Leaves 121 programs alone**, including Escape from Tarkov, BattlEye, Discord, Steam and Twitch chat. If another program has trouble, Settings shows what was blocked and allows it with one click.
+- **Shows what is happening:** live activity, and which companies were blocked most.
+- **Speaks six languages:** English, German, French, Spanish, Polish and Turkish.
+- **Saves power while gaming:** "Fewer effects" turns off glass and animations.
 
-### Update von NetShieldWin
+## Install
 
-Nopane hieß bis Version 0.1.2 NetShieldWin. Der Installer ersetzt die alte App und übernimmt Einstellungen, Autostart, Zertifikat und Browser-Anmeldung. Ordner `%LOCALAPPDATA%\NetShieldWin`, Named Pipe und Erweiterungs-IDs behalten deshalb ihre alten Namen.
+1. Download the installer from [Releases](https://github.com/aufkoks/netshield-win/releases/latest) and run it. Until Nopane 0.2.0 is released, you will find NetShieldWin 0.1.2 there, the previous name of this app.
+2. Open Nopane and install the certificate when asked. Windows asks for administrator rights once. Without it, Nopane can only filter by address on encrypted websites.
+3. Optional: set up the browser extension under **Settings → Browser extension**.
 
-## Selber bauen & testen
+**Coming from NetShieldWin?** The Nopane installer replaces it and keeps your settings, autostart, certificate and browser connection.
+
+**No internet?** Use **Settings → No internet?** or run `emergency-proxy-reset.bat` from the `scripts` folder.
+
+## Browser extension
+
+<img src="docs/bilder/extension.webp" alt="Nopane browser extension" width="260" align="right">
+
+Pause protection or allow a single site right from the toolbar. For Chrome, Edge, Firefox, Brave, Opera and Vivaldi. Blocking also works without it.
+
+In Firefox the extension has to be added again after every restart until Mozilla has signed it.
+
+<br clear="right">
+
+## How it works and what stays private
+
+Nopane runs a small filter on your own PC (`127.0.0.1`) and Windows sends web traffic through it. Only browsers are decrypted, other programs are at most filtered by address. Known banking sites are never decrypted.
+
+- The certificate is created on your PC. Its private key is encrypted by Windows and never leaves the computer.
+- Nopane runs without administrator rights. Only installing or removing the certificate needs them.
+- After a crash, Nopane restores your previous network settings at the next start.
+
+More in [ARCHITECTURE.md](ARCHITECTURE.md) and the [security checklist](packaging/SECURITY_CHECKLIST.md) (German).
+
+## Build it yourself
+
+You need Windows with Rust and Node.js.
 
 ```powershell
-# Alle Workspace-Tests (ohne Änderungen an echter Windows-Registry / Zertifikatsspeicher)
 cargo test --workspace
-
-# Komplettes Windows-Release-Paket (NSIS + MSI + Chrome-Extension + SHA256SUMS.txt)
 powershell -NoProfile -ExecutionPolicy Bypass -File .\packaging\build-release.ps1
 ```
 
-Weitere Architekturdetails stehen in [`ARCHITECTURE.md`](ARCHITECTURE.md).
+The finished files are in `dist`.
+
+---
+
+Not affiliated with Microsoft. All product names belong to their owners.
