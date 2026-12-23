@@ -24,6 +24,8 @@ export interface TrafficEvent {
   list_id: string | null;
   status_code: number | null;
   cosmetic_applied: boolean;
+  /** Dateiname des anfragenden Programms, z. B. `chrome.exe`. */
+  process: string | null;
 }
 
 export interface ProxyStats {
@@ -86,6 +88,7 @@ export interface AppSettings {
   manage_system_proxy: boolean;
   cosmetic_filtering_enabled: boolean;
   https_inspection_enabled: boolean;
+  browser_only_inspection: boolean;
   ca_store_scope: CaStoreScope;
   list_update_interval_hours: number;
   control_pipe_name: string;
@@ -127,6 +130,7 @@ export type BypassCategory =
   | "windows_update"
   | "auth"
   | "gaming_anti_cheat"
+  | "app"
   | "user_custom"
   | "auto_pinning_fallback";
 
@@ -144,6 +148,17 @@ export interface AppConfig {
   filter_lists: FilterListEntry[];
   user_rules: UserRule[];
   bypass_entries: BypassEntry[];
+  disabled_app_profiles: string[];
+}
+
+export interface AppProfileState {
+  id: string;
+  name: string;
+  category: string;
+  domains: string[];
+  processes: string[];
+  direct: string[];
+  enabled: boolean;
 }
 
 export interface ListUpdateItem {

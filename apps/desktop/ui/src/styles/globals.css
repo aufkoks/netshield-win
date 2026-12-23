@@ -1,60 +1,72 @@
-/* Prevent flash of white background on initial paint (matches Homarr color-scheme.scss). */
+:root {
+  --ns-caught: #f0605a;
+  --ns-passed: #6f80f2;
+}
+
+/* `html:root` ist bewusst spezifischer als die später eingefügten Mantine-Variablen. */
+html:root[data-mantine-color-scheme="dark"] {
+  --ns-surface: var(--mantine-color-dark-6);
+  --ns-sunken: var(--mantine-color-dark-8);
+  --ns-line: #343e66;
+  --ns-caught-text: #ff9b92;
+  --ns-ok-text: #79ddbb;
+  --ns-warn-text: #fbcb6b;
+  --mantine-color-placeholder: #8f99c0;
+  --mantine-color-dimmed: #a6afd0;
+  --mantine-color-coral-light-color: var(--ns-caught-text);
+  --mantine-color-mint-light-color: var(--ns-ok-text);
+  --mantine-color-honey-light-color: var(--ns-warn-text);
+  --mantine-color-iris-light-color: #b9c1fb;
+}
+
+html:root[data-mantine-color-scheme="light"] {
+  --ns-caught: #d9423c;
+  --ns-passed: #5566e0;
+  --ns-surface: #ffffff;
+  --ns-sunken: #e8ebf7;
+  --ns-line: #d5daee;
+  --ns-caught-text: #b9332f;
+  --ns-ok-text: #0f7156;
+  --ns-warn-text: #8a5805;
+  --mantine-color-body: #f3f5fc;
+  --mantine-color-dimmed: #59628a;
+  --mantine-color-text: #1b2140;
+  --mantine-color-placeholder: #667099;
+  --mantine-color-coral-light-color: var(--ns-caught-text);
+  --mantine-color-mint-light-color: var(--ns-ok-text);
+  --mantine-color-honey-light-color: var(--ns-warn-text);
+  --mantine-color-iris-light-color: #4353c9;
+}
+
 html,
 body {
-  background-color: #242424;
-  color: #c9c9c9;
-  margin: 0;
-  padding: 0;
-  min-height: 100%;
+  height: 100%;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
-html[data-mantine-color-scheme="auto"] {
-  background-color: #fff;
+:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
 }
 
-@media (prefers-color-scheme: dark) {
-  html[data-mantine-color-scheme="auto"] {
-    background-color: #242424;
-  }
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
-html[data-mantine-color-scheme="dark"],
-html[data-mantine-color-scheme="dark"] body {
-  background-color: #242424;
-  color: #c9c9c9;
-}
-
-html[data-mantine-color-scheme="light"],
-html[data-mantine-color-scheme="light"] body {
-  background-color: #f8f9fa;
-  color: #212529;
-}
-
-.mono-text {
-  font-family: ui-monospace, "Cascadia Code", "Fira Code", Consolas, monospace;
-  font-variant-numeric: tabular-nums;
-}
-
-.tabular-nums {
+.num {
   font-variant-numeric: tabular-nums;
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(130, 130, 130, 0.35);
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(130, 130, 130, 0.55);
+  background: var(--ns-line);
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background-clip: padding-box;
 }

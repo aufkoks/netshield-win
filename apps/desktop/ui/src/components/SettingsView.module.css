@@ -1,0 +1,39 @@
+.anchor {
+  margin: 32px 0;
+  scroll-margin-top: 24px;
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.steps {
+  max-width: 68ch;
+  margin: 0;
+  padding: 14px 18px 14px 40px;
+  border-top: 1px solid var(--ns-line);
+  line-height: 1.8;
+}
+
+.path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px 14px;
+}
+
+.path code {
+  overflow-wrap: anywhere;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 16px 18px;
+  border-top: 1px solid var(--ns-line);
+}

@@ -2,615 +2,398 @@
 
 import { useEffect, useState } from "react";
 import {
-  Alert,
+  ActionIcon,
   Badge,
   Button,
-  Card,
-  Collapse,
-  Divider,
-  Group,
+  Code,
+  CopyButton,
+  Modal,
   NumberInput,
-  Paper,
+  SegmentedControl,
   Select,
   Stack,
   Switch,
   Text,
   TextInput,
-  ThemeIcon,
   Title,
+  useMantineColorScheme,
+  type MantineColorScheme,
 } from "@mantine/core";
-import {
-  IconAlertTriangle,
-  IconBrandChrome,
-  IconCertificate,
-  IconCheck,
-  IconChevronDown,
-  IconChevronUp,
-  IconCopy,
-  IconDeviceFloppy,
-  IconFolderOpen,
-  IconPalette,
-  IconPlugConnected,
-  IconRestore,
-  IconSettings,
-  IconShieldCheck,
-  IconTrash,
-} from "@tabler/icons-react";
-import {
-  HOMARR_ACCENT_OPTIONS,
-  type HomarrAccentColor,
-} from "@/theme/homarrTheme";
-import {
-  DEFAULT_CHROME_EXTENSION_ID,
-  type AppSettings,
-  type CaStatus,
-  type ChromeInstallLaunchResult,
-  type ChromeIntegrationStatus,
-} from "@/types/contracts";
-import { SoftwareUpdatesCard } from "@/components/SoftwareUpdatesCard";
-import layoutClasses from "@/styles/layout.module.css";
+import { IconCheck, IconCopy } from "@tabler/icons-react";
+import { desktopApi } from "@/api/client";
+import { useNetShield } from "@/components/NetShieldProvider";
+import { PageHead, Row, Rows, Section } from "@/components/ui";
+import type { AppSettings, UpdateCheckResult, UpdaterConfig } from "@/types/contracts";
+import classes from "./SettingsView.module.css";
 
-interface SettingsViewProps {
-  settings: AppSettings | null;
-  caStatus: CaStatus | null;
-  autostartEnabled: boolean;
-  chromeStatus: ChromeIntegrationStatus | null;
-  accentColor: HomarrAccentColor;
-  onChangeAccentColor: (color: HomarrAccentColor) => void;
-  onSaveSettings: (settings: AppSettings) => Promise<void>;
-  onToggleAutostart: (enabled: boolean) => Promise<void>;
-  onInstallCa: () => Promise<void>;
-  onUninstallCa: () => Promise<void>;
-  onResetSystemProxy: () => Promise<void>;
-  onInstallChromeExtension: (
-    extensionId?: string | null
-  ) => Promise<ChromeInstallLaunchResult | null>;
-  onRegisterChromeExtension: (extensionId?: string | null) => Promise<void>;
+type BooleanSetting = {
+  [K in keyof AppSettings]: AppSettings[K] extends boolean ? K : never;
+}[keyof AppSettings];
+
+function Toggle({ name, title, hint, disabled }: { name: BooleanSetting; title: string; hint: string; disabled?: boolean }) {
+  const { config, saveSettings } = useNetShield();
+  return (
+    <Row title={title} hint={hint}>
+      <Switch
+        checked={config.settings[name]}
+        disabled={disabled}
+        aria-label={title}
+        onChange={(e) => saveSettings({ [name]: e.currentTarget.checked })}
+      />
+    </Row>
+  );
 }
 
-export function SettingsView({
-  settings,
-  caStatus,
-  autostartEnabled,
-  chromeStatus,
-  accentColor,
-  onChangeAccentColor,
-  onSaveSettings,
-  onToggleAutostart,
-  onInstallCa,
-  onUninstallCa,
-  onResetSystemProxy,
-  onInstallChromeExtension,
-  onRegisterChromeExtension,
-}: SettingsViewProps) {
-  const [draft, setDraft] = useState<AppSettings | null>(settings);
-  const [saving, setSaving] = useState(false);
-  const [busyCa, setBusyCa] = useState<"install" | "uninstall" | null>(null);
-  const [busyReset, setBusyReset] = useState(false);
-  const [busyChromeInstall, setBusyChromeInstall] = useState(false);
-  const [busyChromeRegister, setBusyChromeRegister] = useState(false);
-  const [busyAutostart, setBusyAutostart] = useState(false);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [copiedPath, setCopiedPath] = useState(false);
-  const [installResult, setInstallResult] = useState<ChromeInstallLaunchResult | null>(null);
-  const [extensionId, setExtensionId] = useState(
-    chromeStatus?.extension_id ??
-      chromeStatus?.default_extension_id ??
-      DEFAULT_CHROME_EXTENSION_ID
-  );
-
-  useEffect(() => {
-    if (settings) {
-      setDraft(settings);
-    }
-  }, [settings]);
-
-  useEffect(() => {
-    const resolved =
-      chromeStatus?.extension_id ??
-      chromeStatus?.default_extension_id ??
-      DEFAULT_CHROME_EXTENSION_ID;
-    setExtensionId((prev) => (prev ? prev : resolved));
-  }, [chromeStatus?.extension_id, chromeStatus?.default_extension_id]);
-
-  const copyExtensionDirPath = async (dirPath: string | null) => {
-    if (!dirPath) return;
-    try {
-      await navigator.clipboard.writeText(dirPath);
-      setCopiedPath(true);
-      setTimeout(() => setCopiedPath(false), 2500);
-    } catch {
-      // silent fallback
-    }
-  };
-
-  if (!draft) {
-    return null;
-  }
-
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      await onSaveSettings(draft);
-    } finally {
-      setSaving(false);
-    }
+function Certificate() {
+  const { status, run } = useNetShield();
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const installed = status.ca_status.installed_in_store;
+  const act = async (action: () => Promise<unknown>, done: string) => {
+    setConfirm(false);
+    setBusy(true);
+    await run(action, done);
+    setBusy(false);
   };
 
   return (
-    <Stack gap="md">
-      <Card p="md">
-        <Group justify="space-between" align="center" wrap="wrap">
-          <div>
-            <Title order={2}>Einstellungen</Title>
-            <Text size="sm" c="dimmed">
-              Systemstart, Proxy-Bindung (strikt 127.0.0.1), Root-CA, Chrome-Extension &amp;
-              Notfall-Reset
-            </Text>
-          </div>
-          <Button
-            leftSection={<IconDeviceFloppy size={16} />}
-            loading={saving}
-            onClick={() => void handleSave()}
-          >
-            Einstellungen speichern
+    <>
+      <Row
+        title={
+          <>
+            Sicherheitszertifikat{" "}
+            <Badge ml={6} variant="light" color={installed ? "mint" : "honey"} tt="none">
+              {installed ? "Installiert" : "Fehlt"}
+            </Badge>
+          </>
+        }
+        hint="Damit kann NetShieldWin Werbung auch in verschlüsselten Webseiten entfernen. Es wurde auf deinem PC erzeugt, und der Schlüssel dazu verlässt ihn nie."
+      >
+        {installed ? (
+          <Button variant="default" loading={busy} onClick={() => setConfirm(true)}>
+            Entfernen
           </Button>
-        </Group>
-      </Card>
+        ) : (
+          <Button loading={busy} onClick={() => act(desktopApi.installCa, "Zertifikat installiert")}>
+            Installieren
+          </Button>
+        )}
+      </Row>
+      <Modal opened={confirm} onClose={() => setConfirm(false)} title={<Title order={2}>Zertifikat entfernen?</Title>}>
+        <Text>
+          Danach werden nur noch ganze Werbeadressen gesperrt. Auf vielen Webseiten erscheint wieder Werbung.
+          Du kannst es jederzeit neu installieren.
+        </Text>
+        <div className={classes.buttons}>
+          <Button variant="default" onClick={() => setConfirm(false)}>
+            Behalten
+          </Button>
+          <Button color="coral" onClick={() => act(desktopApi.uninstallCa, "Zertifikat entfernt")}>
+            Zertifikat entfernen
+          </Button>
+        </div>
+      </Modal>
+    </>
+  );
+}
 
-      <div className={layoutClasses.twoColGrid}>
-        {/* Allgemein & Proxy */}
-        <Card p="md">
-          <Stack gap="md">
-            <Group gap="xs">
-              <ThemeIcon variant="light" color="red">
-                <IconSettings size={17} />
-              </ThemeIcon>
-              <Title order={4}>Proxy &amp; Windows-Start</Title>
-            </Group>
+function Browser() {
+  const { chrome, run } = useNetShield();
+  const [busy, setBusy] = useState(false);
+  const path = chrome.extension_dir_path;
 
-            <Switch
-              label="Autostart mit Windows (HKCU)"
-              description="Startet NetShieldWin automatisch beim Windows-Login im System-Tray (ohne Admin-Rechte)."
-              checked={autostartEnabled}
-              disabled={busyAutostart}
-              onChange={async (e) => {
-                const next = e.currentTarget.checked;
-                setBusyAutostart(true);
-                try {
-                  await onToggleAutostart(next);
-                  setDraft((prev) => (prev ? { ...prev, auto_start_windows: next } : prev));
-                } finally {
-                  setBusyAutostart(false);
-                }
-              }}
-            />
+  return (
+    <Rows>
+      <Row
+        title={
+          <>
+            Verbindung zum Browser{" "}
+            <Badge ml={6} variant="light" color={chrome.registered ? "mint" : "gray"} tt="none">
+              {chrome.registered ? "Eingerichtet" : "Nicht eingerichtet"}
+            </Badge>
+          </>
+        }
+        hint={
+          chrome.registered_browsers.length
+            ? `Vorbereitet für ${chrome.registered_browsers.join(", ")}.`
+            : "Steuert den Schutz pro Webseite. Für Chrome, Edge und Brave."
+        }
+      >
+        <Button
+          variant={chrome.registered ? "default" : "filled"}
+          loading={busy}
+          onClick={async () => {
+            setBusy(true);
+            await run(async () => {
+              const result = await desktopApi.installChromeExtension();
+              if (!result.chrome_opened) {
+                throw new Error("Chrome wurde nicht gefunden. Öffne die Seite chrome://extensions von Hand.");
+              }
+            }, "Ordner und Browser geöffnet");
+            setBusy(false);
+          }}
+        >
+          {chrome.registered ? "Erneut öffnen" : "Einrichten"}
+        </Button>
+      </Row>
+      <ol className={classes.steps}>
+        <li>Klicke auf „Einrichten“. Es öffnen sich ein Ordner und die Erweiterungsseite deines Browsers.</li>
+        <li>Schalte im Browser oben rechts den Entwicklermodus ein.</li>
+        <li>Ziehe den Ordner in das Browserfenster.</li>
+      </ol>
+      {path && (
+        <div className={classes.path}>
+          <Code>{path}</Code>
+          <CopyButton value={path}>
+            {({ copied, copy }) => (
+              <ActionIcon variant="subtle" color="gray" size={40} onClick={copy} aria-label="Ordnerpfad kopieren">
+                {copied ? <IconCheck size={18} /> : <IconCopy size={18} />}
+              </ActionIcon>
+            )}
+          </CopyButton>
+        </div>
+      )}
+    </Rows>
+  );
+}
 
-            <Switch
-              label="Windows-Systemproxy automatisch verwalten"
-              description="Aktiviert beim Schutz-Start 127.0.0.1 und stellt beim Beenden den ursprünglichen Proxy wieder her."
-              checked={draft.manage_system_proxy}
-              onChange={(e) => {
-                const checked = e.currentTarget.checked;
-                setDraft((prev) => (prev ? { ...prev, manage_system_proxy: checked } : prev));
-              }}
-            />
+function Updates() {
+  const { run } = useNetShield();
+  const [result, setResult] = useState<UpdateCheckResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const act = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    await run(action);
+    setBusy(false);
+  };
 
-            <Group grow align="flex-start">
-              <NumberInput
-                label="Lokaler Proxy-Port (127.0.0.1)"
-                description="Wirksam nach Neustart des Schutzes"
-                min={1024}
-                max={65535}
-                value={draft.proxy_port}
-                onChange={(val) =>
-                  setDraft((prev) =>
-                    prev ? { ...prev, proxy_port: Number(val) || 8888 } : prev
-                  )
-                }
-              />
-              <Select
-                label="Listen-Update-Intervall"
-                description="Automatische Prüfung im Hintergrund"
-                value={String(draft.list_update_interval_hours)}
-                onChange={(val) =>
-                  setDraft((prev) =>
-                    prev ? { ...prev, list_update_interval_hours: Number(val) || 24 } : prev
-                  )
-                }
-                data={[
-                  { value: "6", label: "Alle 6 Stunden" },
-                  { value: "12", label: "Alle 12 Stunden" },
-                  { value: "24", label: "Alle 24 Stunden (Standard)" },
-                  { value: "48", label: "Alle 48 Stunden" },
-                ]}
-              />
-            </Group>
+  return (
+    <Row
+      title={`Version ${process.env.NEXT_PUBLIC_APP_VERSION}`}
+      hint={result?.message ?? "Prüft, ob es eine neuere Version gibt."}
+    >
+      {result?.update_available ? (
+        <Button loading={busy} onClick={() => act(desktopApi.installAppUpdate)}>
+          Version {result.latest_version} installieren
+        </Button>
+      ) : (
+        <Button
+          variant="default"
+          loading={busy}
+          onClick={() => act(async () => setResult(await desktopApi.checkAppUpdate()))}
+        >
+          Nach Updates suchen
+        </Button>
+      )}
+    </Row>
+  );
+}
 
-            <TextInput
-              label="Windows Proxy-Ausnahmen (ProxyOverride)"
-              classNames={{ input: "mono-text" }}
-              value={draft.proxy_override}
-              onChange={(e) => {
-                const value = e.currentTarget.value;
-                setDraft((prev) => (prev ? { ...prev, proxy_override: value } : prev));
-              }}
-            />
-          </Stack>
-        </Card>
+function Advanced() {
+  const { config, saveSettings, run } = useNetShield();
+  const { settings } = config;
+  const [port, setPort] = useState<number | string>(settings.proxy_port);
+  const [override, setOverride] = useState(settings.proxy_override);
+  const [updater, setUpdater] = useState<UpdaterConfig | null>(null);
+  useEffect(() => setPort(settings.proxy_port), [settings.proxy_port]);
+  useEffect(() => setOverride(settings.proxy_override), [settings.proxy_override]);
+  useEffect(() => {
+    void desktopApi.getUpdaterConfig().then(setUpdater).catch(() => undefined);
+  }, []);
 
-        {/* Filterung, HTTPS & Darstellung */}
-        <Card p="md">
-          <Stack gap="md">
-            <Group gap="xs">
-              <ThemeIcon variant="light" color="red">
-                <IconShieldCheck size={17} />
-              </ThemeIcon>
-              <Title order={4}>Filterung &amp; Darstellung</Title>
-            </Group>
+  const badPort = typeof port !== "number" || port < 1024 || port > 65535;
+  const local = updater?.source_kind === "local_dir";
 
-            <Switch
-              label="Kosmetisches Filtern (CSS-Element-Hiding)"
-              description="Standardmäßig EIN — entfernt leere Werbecontainer in HTML-Seiten (auf HTTPS-Bypass-Domains immer aus)."
-              checked={draft.cosmetic_filtering_enabled}
-              onChange={(e) => {
-                const checked = e.currentTarget.checked;
-                setDraft((prev) =>
-                  prev ? { ...prev, cosmetic_filtering_enabled: checked } : prev
-                );
-              }}
-            />
-
-            <Switch
-              label="HTTPS-Inspektion (lokaler MITM-Proxy)"
-              description="Filtert Werbung & Tracker auch innerhalb von HTTPS-Verbindungen (erfordert installierte Root-CA)."
-              checked={draft.https_inspection_enabled}
-              onChange={(e) => {
-                const checked = e.currentTarget.checked;
-                setDraft((prev) =>
-                  prev ? { ...prev, https_inspection_enabled: checked } : prev
-                );
-              }}
-            />
-
-            <Divider />
-
-            <Group gap="xs" align="center">
-              <IconPalette size={16} color="var(--mantine-color-dimmed)" />
-              <Text size="sm" fw={600}>
-                Homarr-Akzentfarbe
-              </Text>
-            </Group>
-
+  return (
+    <Rows>
+      <Toggle
+        name="manage_system_proxy"
+        title="Windows automatisch einstellen"
+        hint="Trägt NetShieldWin beim Einschalten in die Windows-Netzwerkeinstellungen ein und stellt sie beim Ausschalten wieder her."
+      />
+      <form
+        className={classes.field}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!badPort) void saveSettings({ proxy_port: port }, "Port geändert");
+        }}
+      >
+        <NumberInput
+          label="Lokaler Port"
+          description="Nur ändern, wenn ein anderes Programm den Port benutzt."
+          value={port}
+          onChange={setPort}
+          allowDecimal={false}
+          allowNegative={false}
+          hideControls
+          error={badPort && "Wähle eine Zahl zwischen 1024 und 65535."}
+        />
+        <Button type="submit" variant="default" disabled={badPort || port === settings.proxy_port}>
+          Port speichern
+        </Button>
+      </form>
+      <form
+        className={classes.field}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void saveSettings({ proxy_override: override }, "Adressen gespeichert");
+        }}
+      >
+        <TextInput
+          label="Adressen, die Windows direkt verbindet"
+          description="Zum Beispiel Geräte im Firmennetz, getrennt durch Semikolon."
+          placeholder="intranet.firma.de;*.firma.lan"
+          value={override}
+          onChange={(e) => setOverride(e.currentTarget.value)}
+        />
+        <Button type="submit" variant="default" disabled={override === settings.proxy_override}>
+          Adressen speichern
+        </Button>
+      </form>
+      {updater && (
+        <form
+          className={classes.field}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(
+              async () => setUpdater(await desktopApi.setUpdaterConfig(updater)),
+              "Update-Quelle gespeichert"
+            );
+          }}
+        >
+          <Stack gap={10}>
             <Select
-              description="Oberflächen-Akzent im Stil des Homarr-Themes"
-              value={accentColor}
-              onChange={(val) => val && onChangeAccentColor(val as HomarrAccentColor)}
-              data={HOMARR_ACCENT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              label="Updates laden von"
+              value={updater.source_kind}
+              allowDeselect={false}
+              data={[
+                { value: "github_release", label: "Internet" },
+                { value: "local_dir", label: "Ordner oder Netzlaufwerk" },
+              ]}
+              onChange={(v) => v && setUpdater({ ...updater, source_kind: v as UpdaterConfig["source_kind"] })}
+            />
+            <TextInput
+              label={local ? "Pfad zum Ordner" : "Adresse"}
+              value={local ? updater.local_dir : updater.remote_url}
+              onChange={(e) =>
+                setUpdater({ ...updater, [local ? "local_dir" : "remote_url"]: e.currentTarget.value })
+              }
             />
           </Stack>
-        </Card>
+          <Button type="submit" variant="default">
+            Quelle speichern
+          </Button>
+        </form>
+      )}
+    </Rows>
+  );
+}
 
-        {/* Root-CA LocalMachine\ROOT */}
-        <Card p="md">
-          <Stack gap="sm" justify="space-between" h="100%">
-            <Stack gap="sm">
-              <Group justify="space-between">
-                <Group gap="xs">
-                  <ThemeIcon
-                    variant="light"
-                    color={caStatus?.installed_in_store ? "teal" : "yellow"}
-                  >
-                    <IconCertificate size={17} />
-                  </ThemeIcon>
-                  <Title order={4}>Root-CA (LocalMachine\ROOT)</Title>
-                </Group>
-                <Badge
-                  color={caStatus?.installed_in_store ? "teal" : "yellow"}
-                  variant="light"
-                >
-                  {caStatus?.installed_in_store ? "Installiert" : "Nicht installiert"}
-                </Badge>
-              </Group>
+export function SettingsView() {
+  const { config, autostart, run, saveSettings } = useNetShield();
+  const { colorScheme, setColorScheme } = useMantineColorScheme();
+  const [resetting, setResetting] = useState(false);
 
-              <Text size="xs" c="dimmed">
-                Nur das öffentliche Zertifikat wird per einmaliger UAC-Abfrage in{" "}
-                <span className="mono-text">LocalMachine\ROOT</span> installiert. Der private
-                Schlüssel verbleibt DPAPI-verschlüsselt im lokalen Benutzerprofil.
-              </Text>
+  return (
+    <>
+      <PageHead title="Einstellungen">Änderungen gelten sofort.</PageHead>
 
-              {caStatus && (
-                <Paper p="xs">
-                  <Stack gap={4}>
-                    <Text size="xs" className="mono-text" truncate>
-                      Subject: {caStatus.subject}
-                    </Text>
-                    <Text size="xs" c="dimmed" className="mono-text" truncate>
-                      SHA-256: {caStatus.thumbprint_sha256 ?? "Noch nicht initialisiert"}
-                    </Text>
-                    {caStatus.cert_path && (
-                      <Text size="xs" c="dimmed" className="mono-text" truncate>
-                        Datei: {caStatus.cert_path}
-                      </Text>
-                    )}
-                  </Stack>
-                </Paper>
-              )}
-            </Stack>
+      <Section title="Allgemein">
+        <Rows>
+          <Row title="Mit Windows starten" hint="NetShieldWin startet nach der Anmeldung unauffällig neben der Uhr.">
+            <Switch
+              checked={autostart}
+              aria-label="Mit Windows starten"
+              onChange={(e) => {
+                const enabled = e.currentTarget.checked;
+                void run(() => desktopApi.setAutostartEnabled(enabled));
+              }}
+            />
+          </Row>
+          <Row title="Aussehen">
+            <SegmentedControl
+              value={colorScheme}
+              onChange={(v) => setColorScheme(v as MantineColorScheme)}
+              aria-label="Aussehen"
+              data={[
+                { value: "dark", label: "Dunkel" },
+                { value: "light", label: "Hell" },
+                { value: "auto", label: "Wie Windows" },
+              ]}
+            />
+          </Row>
+        </Rows>
+      </Section>
 
-            <Group gap="sm">
-              <Button
-                color="teal"
-                leftSection={<IconCertificate size={16} />}
-                loading={busyCa === "install"}
-                onClick={async () => {
-                  setBusyCa("install");
-                  try {
-                    await onInstallCa();
-                  } finally {
-                    setBusyCa(null);
-                  }
-                }}
-              >
-                Root-CA installieren (1-Klick)
-              </Button>
-              <Button
-                variant="light"
-                color="red"
-                leftSection={<IconTrash size={16} />}
-                loading={busyCa === "uninstall"}
-                onClick={async () => {
-                  setBusyCa("uninstall");
-                  try {
-                    await onUninstallCa();
-                  } finally {
-                    setBusyCa(null);
-                  }
-                }}
-              >
-                Deinstallieren
-              </Button>
-            </Group>
-          </Stack>
-        </Card>
+      <Section title="Schutz">
+        <Rows>
+          <Certificate />
+          <Toggle
+            name="https_inspection_enabled"
+            title="Verschlüsselte Webseiten filtern"
+            hint="Nötig für fast alle Webseiten. Banken und Programme aus dem Katalog sind immer ausgenommen."
+          />
+          <Toggle
+            name="browser_only_inspection"
+            title="Nur Browser genau prüfen"
+            hint="Empfohlen. Bei anderen Programmen wird nur die Adresse geprüft, damit Spiele und Chats störungsfrei laufen."
+            disabled={!config.settings.https_inspection_enabled}
+          />
+          <Toggle
+            name="cosmetic_filtering_enabled"
+            title="Leere Werbeflächen ausblenden"
+            hint="Entfernt die Lücken, die nach dem Abfangen übrig bleiben."
+          />
+          <Row title="Filterlisten aktualisieren">
+            <Select
+              w={180}
+              value={String(config.settings.list_update_interval_hours)}
+              allowDeselect={false}
+              aria-label="Filterlisten aktualisieren"
+              data={[
+                { value: "6", label: "Alle 6 Stunden" },
+                { value: "12", label: "Alle 12 Stunden" },
+                { value: "24", label: "Täglich" },
+                { value: "48", label: "Alle 2 Tage" },
+              ]}
+              onChange={(v) => v && saveSettings({ list_update_interval_hours: Number(v) })}
+            />
+          </Row>
+        </Rows>
+      </Section>
 
-        {/* Chrome-Extension 1-Klick installieren */}
-        <Card p="md">
-          <Stack gap="sm" justify="space-between" h="100%">
-            <Stack gap="sm">
-              <Group justify="space-between">
-                <Group gap="xs">
-                  <ThemeIcon
-                    variant="light"
-                    color={chromeStatus?.registered ? "teal" : "red"}
-                  >
-                    <IconBrandChrome size={17} />
-                  </ThemeIcon>
-                  <Title order={4}>Chrome-Extension</Title>
-                </Group>
-                <Badge
-                  color={chromeStatus?.registered ? "teal" : "gray"}
-                  variant="light"
-                >
-                  {chromeStatus?.registered ? "Verbunden (HKCU)" : "Nicht verbunden"}
-                </Badge>
-              </Group>
-
-              <Text size="xs" c="dimmed">
-                Registriert den Native-Messaging-Host (<span className="mono-text">com.netshield.win</span>)
-                automatisch mit fester Extension-ID ohne Admin-Rechte (Chrome, Edge, Brave), öffnet
-                den Extension-Ordner und startet <span className="mono-text">chrome://extensions</span>.
-              </Text>
-
-              <Button
-                leftSection={<IconBrandChrome size={17} />}
-                loading={busyChromeInstall}
-                onClick={async () => {
-                  setBusyChromeInstall(true);
-                  try {
-                    const customId =
-                      advancedOpen && extensionId.trim() !== DEFAULT_CHROME_EXTENSION_ID
-                        ? extensionId.trim()
-                        : null;
-                    const res = await onInstallChromeExtension(customId);
-                    if (res) {
-                      setInstallResult(res);
-                      await copyExtensionDirPath(res.extension_dir_path);
-                    }
-                  } finally {
-                    setBusyChromeInstall(false);
-                  }
-                }}
-              >
-                Chrome-Extension installieren
-              </Button>
-
-              {installResult && (
-                <Paper p="sm">
-                  <Stack gap="xs">
-                    <Group gap={6} wrap="wrap">
-                      <Badge size="xs" variant="light" color="teal">
-                        HKCU registriert
-                      </Badge>
-                      <Badge
-                        size="xs"
-                        variant="light"
-                        color={installResult.explorer_opened ? "teal" : "yellow"}
-                      >
-                        {installResult.explorer_opened
-                          ? "Explorer geöffnet"
-                          : "Ordner manuell öffnen"}
-                      </Badge>
-                      <Badge
-                        size="xs"
-                        variant="light"
-                        color={installResult.chrome_opened ? "teal" : "yellow"}
-                      >
-                        {installResult.chrome_opened
-                          ? "chrome://extensions geöffnet"
-                          : "Chrome nicht gefunden — bitte manuell öffnen"}
-                      </Badge>
-                    </Group>
-
-                    <Text size="xs" fw={600}>
-                      Fertigstellung in 2 Schritten:
-                    </Text>
-                    <Stack gap={4}>
-                      <Text size="xs" c="dimmed">
-                        1. In Chrome oben rechts <strong>Entwicklermodus</strong> aktivieren.
-                      </Text>
-                      <Text size="xs" c="dimmed">
-                        2. Den geöffneten Ordner{" "}
-                        <span className="mono-text">chrome-extension</span> per{" "}
-                        <strong>Drag &amp; Drop</strong> ins Chrome-Fenster ziehen — die Verbindung
-                        steht sofort automatisch.
-                      </Text>
-                    </Stack>
-
-                    {installResult.extension_dir_path && (
-                      <Group justify="space-between" gap="xs" wrap="nowrap">
-                        <Text
-                          size="xs"
-                          c="dimmed"
-                          className="mono-text"
-                          truncate
-                          style={{ flex: 1 }}
-                        >
-                          {installResult.extension_dir_path}
-                        </Text>
-                        <Button
-                          size="compact-xs"
-                          variant="light"
-                          color={copiedPath ? "teal" : "gray"}
-                          leftSection={
-                            copiedPath ? <IconCheck size={12} /> : <IconCopy size={12} />
-                          }
-                          onClick={() =>
-                            void copyExtensionDirPath(installResult.extension_dir_path)
-                          }
-                        >
-                          {copiedPath ? "Kopiert" : "Ordner-Pfad kopieren"}
-                        </Button>
-                      </Group>
-                    )}
-                  </Stack>
-                </Paper>
-              )}
-
-              {!installResult && chromeStatus && (
-                <Group justify="space-between" gap="xs" wrap="wrap">
-                  <Text size="xs" c="dimmed">
-                    {chromeStatus.message}
-                    {chromeStatus.registered_browsers.length > 0
-                      ? ` (${chromeStatus.registered_browsers.join(", ")})`
-                      : ""}
-                  </Text>
-                  {chromeStatus.extension_dir_path && (
-                    <Button
-                      size="compact-xs"
-                      variant="subtle"
-                      color="gray"
-                      leftSection={
-                        copiedPath ? <IconCheck size={12} /> : <IconFolderOpen size={12} />
-                      }
-                      onClick={() =>
-                        void copyExtensionDirPath(chromeStatus.extension_dir_path)
-                      }
-                    >
-                      {copiedPath ? "Pfad kopiert" : "Ordner-Pfad kopieren"}
-                    </Button>
-                  )}
-                </Group>
-              )}
-            </Stack>
-
-            <div>
-              <Button
-                variant="subtle"
-                color="gray"
-                size="xs"
-                px={4}
-                rightSection={
-                  advancedOpen ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />
-                }
-                onClick={() => setAdvancedOpen((o) => !o)}
-              >
-                Erweitert (z. B. eigene Chrome-Web-Store-ID)
-              </Button>
-
-              <Collapse in={advancedOpen}>
-                <Paper p="xs" mt="xs">
-                  <Stack gap="xs">
-                    <TextInput
-                      size="xs"
-                      label="Extension-ID (Standard: feste NetShieldWin-ID)"
-                      placeholder={DEFAULT_CHROME_EXTENSION_ID}
-                      classNames={{ input: "mono-text" }}
-                      value={extensionId}
-                      onChange={(e) => setExtensionId(e.currentTarget.value)}
-                    />
-                    <Group justify="space-between" gap="xs" wrap="wrap">
-                      <Text size="xs" c="dimmed" className="mono-text">
-                        Standard: {DEFAULT_CHROME_EXTENSION_ID}
-                      </Text>
-                      <Button
-                        size="xs"
-                        variant="light"
-                        color="blue"
-                        leftSection={<IconPlugConnected size={14} />}
-                        loading={busyChromeRegister}
-                        onClick={async () => {
-                          setBusyChromeRegister(true);
-                          try {
-                            await onRegisterChromeExtension(extensionId);
-                          } finally {
-                            setBusyChromeRegister(false);
-                          }
-                        }}
-                      >
-                        Nur HKCU-Host registrieren
-                      </Button>
-                    </Group>
-                  </Stack>
-                </Paper>
-              </Collapse>
-            </div>
-          </Stack>
-        </Card>
+      <div id="browser" className={classes.anchor}>
+        <Section title="Browser-Erweiterung">
+          <Browser />
+        </Section>
       </div>
 
-      <SoftwareUpdatesCard />
-
-      <Alert
-        color="red"
-        variant="light"
-        radius="lg"
-        icon={<IconAlertTriangle size={20} />}
-        title="Notfall-Wiederherstellung — Windows-Systemproxy"
-      >
-        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-          <Text size="sm">
-            Falls nach einem ungewöhnlichen Systemereignis kein Internetzugriff möglich ist,
-            deaktiviert dieser Button sofort den Windows-Systemproxy und löscht das aktive
-            Proxy-Backup.
-          </Text>
-          <Button
-            color="red"
-            leftSection={<IconRestore size={16} />}
-            loading={busyReset}
-            onClick={async () => {
-              setBusyReset(true);
-              try {
-                await onResetSystemProxy();
-              } finally {
-                setBusyReset(false);
-              }
-            }}
+      <Section title="Hilfe">
+        <Rows>
+          <Updates />
+          <Row
+            title="Kein Internet mehr?"
+            hint="Schaltet den Schutz aus und entfernt NetShieldWin aus den Windows-Netzwerkeinstellungen. Deine Regeln bleiben erhalten."
           >
-            Systemproxy jetzt zurücksetzen
-          </Button>
-        </Group>
-      </Alert>
-    </Stack>
+            <Button
+              color="coral"
+              variant="light"
+              loading={resetting}
+              onClick={async () => {
+                setResetting(true);
+                await run(desktopApi.resetSystemProxy, "Verbindung zurückgesetzt, der Schutz ist aus");
+                setResetting(false);
+              }}
+            >
+              Verbindung reparieren
+            </Button>
+          </Row>
+        </Rows>
+      </Section>
+
+      <Section title="Erweitert">
+        <Advanced />
+      </Section>
+    </>
   );
 }

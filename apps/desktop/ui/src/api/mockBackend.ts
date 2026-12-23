@@ -1,904 +1,396 @@
+// Vorschau-Backend: läuft nur im normalen Browser, nie in der installierten App.
+import catalog from "../../../../../crates/contracts/data/app_profiles.json";
 import {
   DEFAULT_CHROME_EXTENSION_ID,
   type AppConfig,
+  type AppProfileState,
   type AppSettings,
   type AppStatus,
   type BypassEntry,
-  type CaStatus,
-  type ChromeInstallLaunchResult,
   type ChromeIntegrationStatus,
-  type DomainStats,
   type FilterListEntry,
-  type ListUpdateReport,
   type TrafficDisposition,
   type TrafficEvent,
-  type UpdateCheckResult,
-  type UpdateInstallResult,
   type UpdaterConfig,
   type UserRule,
-} from "../types/contracts";
+} from "@/types/contracts";
 
-type EventListener = (event: TrafficEvent) => void;
-type StatusListener = (status: AppStatus) => void;
+type Args = Record<string, any>;
 
-const SAMPLE_TRAFFIC: Array<{
-  host: string;
-  path: string;
-  disposition: TrafficDisposition;
-  rule: string | null;
-  listId: string | null;
-  https: boolean;
-  cosmetic?: boolean;
-}> = [
-  {
-    host: "doubleclick.net",
-    path: "/pagead/ads?client=ca-pub-9182",
-    disposition: "blocked",
-    rule: "||doubleclick.net^",
-    listId: "easylist",
-    https: true,
-  },
-  {
-    host: "pagead2.googlesyndication.com",
-    path: "/pagead/js/adsbygoogle.js",
-    disposition: "blocked",
-    rule: "||googlesyndication.com^",
-    listId: "easylist",
-    https: true,
-  },
-  {
-    host: "www.spiegel.de",
-    path: "/politik/deutschland/",
-    disposition: "allowed",
-    rule: null,
-    listId: null,
-    https: true,
-    cosmetic: true,
-  },
-  {
-    host: "analytics.google.com",
-    path: "/g/collect?v=2&tid=G-XXXX",
-    disposition: "blocked",
-    rule: "||analytics.google.com^",
-    listId: "easyprivacy",
-    https: true,
-  },
-  {
-    host: "www.sparkasse.de",
-    path: "/banking/login",
-    disposition: "bypassed",
-    rule: "bypass:*.sparkasse.de",
-    listId: null,
-    https: true,
-  },
-  {
-    host: "adservice.google.de",
-    path: "/adsid/integrator.js",
-    disposition: "blocked",
-    rule: "||adservice.google.de^",
-    listId: "easylist-germany",
-    https: true,
-  },
-  {
-    host: "www.heise.de",
-    path: "/newsticker/",
-    disposition: "allowed",
-    rule: null,
-    listId: null,
-    https: true,
-    cosmetic: true,
-  },
-  {
-    host: "connect.facebook.net",
-    path: "/de_DE/fbevents.js",
-    disposition: "blocked",
-    rule: "||connect.facebook.net^",
-    listId: "easyprivacy",
-    https: true,
-  },
-  {
-    host: "www.paypal.com",
-    path: "/checkoutnow",
-    disposition: "bypassed",
-    rule: "bypass:*.paypal.com",
-    listId: null,
-    https: true,
-  },
-  {
-    host: "cdn.taboola.com",
-    path: "/libtrc/publisher/loader.js",
-    disposition: "blocked",
-    rule: "||taboola.com^",
-    listId: "easylist",
-    https: true,
-  },
-  {
-    host: "github.com",
-    path: "/homarr-labs/homarr",
-    disposition: "allowed",
-    rule: null,
-    listId: null,
-    https: true,
-  },
-  {
-    host: "login.microsoftonline.com",
-    path: "/common/oauth2/v2.0/token",
-    disposition: "bypassed",
-    rule: "bypass:login.microsoftonline.com",
-    listId: null,
-    https: true,
-  },
+const LISTS: [string, string, string, string, number][] = [
+  ["easylist", "EasyList", "https://easylist.to/easylist/easylist.txt", "adblock", 68420],
+  ["easyprivacy", "EasyPrivacy", "https://easylist.to/easylist/easyprivacy.txt", "adblock", 42180],
+  ["easylist-germany", "EasyList Germany", "https://easylist.to/easylistgermany/easylistgermany.txt", "adblock", 9340],
+  ["hagezi-light", "HaGeZi Multi Light", "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/light.txt", "hosts", 0],
+  ["oisd-big", "OISD Big", "https://big.oisd.nl/", "auto", 0],
+  ["ublock-filters", "uBlock Origin – Filters", "https://ublockorigin.github.io/uAssetsCDN/filters/filters.min.txt", "adblock", 0],
+  ["ublock-privacy", "uBlock Origin – Privacy", "https://ublockorigin.github.io/uAssetsCDN/filters/privacy.min.txt", "adblock", 0],
+  ["ublock-badware", "uBlock Origin – Badware Risks", "https://ublockorigin.github.io/uAssetsCDN/filters/badware.min.txt", "adblock", 0],
+  ["ublock-annoyances", "uBlock Origin – Annoyances (Cookies & Popups)", "https://ublockorigin.github.io/uAssetsCDN/filters/annoyances.min.txt", "adblock", 0],
+  ["adguard-base", "AdGuard Base Filter", "https://filters.adtidy.org/extension/ublock/filters/2.txt", "adblock", 0],
+  ["adguard-tracking", "AdGuard Tracking Protection", "https://filters.adtidy.org/extension/ublock/filters/3.txt", "adblock", 0],
+  ["adguard-annoyances", "AdGuard Annoyances (Cookies & Overlays)", "https://filters.adtidy.org/extension/ublock/filters/14.txt", "adblock", 0],
+  ["adguard-german", "AdGuard German Filter", "https://filters.adtidy.org/extension/ublock/filters/6.txt", "adblock", 0],
+  ["easylist-cookie", "EasyList Cookie Notices (Fanboy)", "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt", "adblock", 0],
+  ["fanboy-annoyance", "Fanboy's Annoyance List", "https://easylist.to/easylist/fanboy-annoyance.txt", "adblock", 0],
+  ["peter-lowe", "Peter Lowe's Ad & Tracking List", "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=1&mimetype=plaintext", "adblock", 0],
+  ["hagezi-pro", "HaGeZi Multi PRO (Adblock)", "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt", "adblock", 0],
+  ["hagezi-ultimate", "HaGeZi Multi ULTIMATE (Aggressiv)", "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/ultimate.txt", "adblock", 0],
+  ["hagezi-tif", "HaGeZi Threat Intelligence (Malware/Phishing)", "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.txt", "adblock", 0],
+  ["stevenblack-hosts", "StevenBlack Unified Hosts (Adware + Malware)", "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts", "hosts", 0],
 ];
 
-function clone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
+/** Programm, Host, Pfad, Ergebnis, Grund, Liste */
+const SAMPLES: [string, string, string, TrafficDisposition, string | null, string | null][] = [
+  ["chrome.exe", "googleads.g.doubleclick.net", "/pagead/ads", "blocked", "||doubleclick.net^", "easylist"],
+  ["chrome.exe", "pagead2.googlesyndication.com", "/pagead/js/adsbygoogle.js", "blocked", "||googlesyndication.com^", "easylist"],
+  ["chrome.exe", "www.spiegel.de", "/politik/", "allowed", null, null],
+  ["chrome.exe", "www.heise.de", "/newsticker/", "allowed", null, null],
+  ["chrome.exe", "www.google-analytics.com", "/g/collect", "blocked", "||google-analytics.com^", "easyprivacy"],
+  ["chrome.exe", "static.twitchcdn.net", "/assets/player.js", "allowed", null, null],
+  ["chatterino.exe", "irc.chat.twitch.tv", "/", "bypassed", "app:Twitch", null],
+  ["bsglauncher.exe", "launcher.escapefromtarkov.com", "/", "bypassed", "app:Escape from Tarkov", null],
+  ["discord.exe", "gateway.discord.gg", "/", "bypassed", "app:Discord", null],
+  ["firefox.exe", "www.sparkasse.de", "/", "bypassed", "bypass_rule:sparkasse.de", null],
+  ["firefox.exe", "script.ioam.de", "/iam.js", "blocked", "||ioam.de^", "easylist-germany"],
+  ["firefox.exe", "de.wikipedia.org", "/wiki/Netz", "allowed", null, null],
+  ["wetterwidget.exe", "ads.example-werbung.net", "/", "blocked", "||example-werbung.net^", "easylist"],
+  ["wetterwidget.exe", "api.example-wetter.de", "/", "allowed", "not_a_browser", null],
+];
+
+const DEFAULTS: AppSettings = {
+  proxy_port: 8888,
+  manage_system_proxy: true,
+  auto_start_windows: false,
+  cosmetic_filtering_enabled: true,
+  https_inspection_enabled: true,
+  browser_only_inspection: true,
+  ca_store_scope: "local_machine_root",
+  list_update_interval_hours: 24,
+  control_pipe_name: "\\\\.\\pipe\\NetShieldWin-Control",
+  proxy_override: "",
+};
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const trafficListeners = new Set<(ev: TrafficEvent) => void>();
+const statusListeners = new Set<(status: AppStatus) => void>();
+
+const config: AppConfig = {
+  schema_version: 6,
+  settings: DEFAULTS,
+  filter_lists: LISTS.map(([id, name, url, format, rules]) => ({
+    id,
+    name,
+    url,
+    format: format as FilterListEntry["format"],
+    enabled: rules > 0,
+    builtin: true,
+    rule_count: rules,
+    last_updated: rules > 0 ? new Date(Date.now() - 3 * 3600_000).toISOString() : null,
+    etag: null,
+    last_error: null,
+  })),
+  user_rules: [
+    { id: "r1", kind: "allow_domain", value: "heise.de", enabled: true, note: null },
+    { id: "r2", kind: "block_domain", value: "telemetrie.example.com", enabled: true, note: null },
+  ],
+  bypass_entries: [],
+  disabled_app_profiles: [],
+};
+
+const status: AppStatus = {
+  mode: { state: "running" },
+  bind_addr: 8888,
+  system_proxy_active: true,
+  cosmetic_filtering_enabled: true,
+  https_inspection_enabled: true,
+  recovered_stale_proxy: false,
+  proxy_stats: {
+    total_requests: 0,
+    blocked_requests: 0,
+    allowed_requests: 0,
+    bypassed_connections: 0,
+    paused_allowed_requests: 0,
+    error_requests: 0,
+  },
+  filter_stats: { active_rules: 0, active_lists: 0, cosmetic_enabled: true, engine_name: "Vorschau" },
+  ca_status: {
+    initialized: true,
+    installed_in_store: false,
+    store_scope: "local_machine_root",
+    subject: "CN=NetShieldWin Local Root CA",
+    thumbprint_sha256: "A7:3F:9C:12:E4:80:5B:19",
+    cert_path: "C:\\Users\\Demo\\AppData\\Local\\NetShieldWin\\ca\\netshield-root-ca.cer",
+    not_after: null,
+    requires_uac_for_store_ops: true,
+  },
+};
+
+let chrome: ChromeIntegrationStatus = {
+  registered: false,
+  registered_browsers: [],
+  manifest_path: null,
+  host_binary_path: null,
+  helper_script_path: null,
+  extension_dir_path: "C:\\Programme\\NetShieldWin\\chrome-extension",
+  extension_id: null,
+  default_extension_id: DEFAULT_CHROME_EXTENSION_ID,
+  message: "",
+};
+let updater: UpdaterConfig = { source_kind: "github_release", remote_url: "", local_dir: "" };
+let events: TrafficEvent[] = [];
+let nextId = 1;
+let pauseTimer: ReturnType<typeof setTimeout> | undefined;
+
+function record(at: number): TrafficEvent {
+  const [process, host, path, wanted, rule, list] =
+    SAMPLES[Math.floor(Math.random() * SAMPLES.length)];
+  const paused = status.mode.state === "paused";
+  const disposition = paused && wanted !== "bypassed" ? "paused_allow" : wanted;
+  const ev: TrafficEvent = {
+    id: nextId++,
+    timestamp: new Date(at).toISOString(),
+    method: disposition === "bypassed" ? "CONNECT" : "GET",
+    host,
+    url: `https://${host}${path}`,
+    is_https: true,
+    disposition,
+    matched_rule: paused ? null : rule,
+    list_id: paused ? null : list,
+    status_code: disposition === "blocked" ? 403 : 200,
+    cosmetic_applied: false,
+    process,
+  };
+  events = [...events, ev].slice(-1000);
+  const s = status.proxy_stats;
+  s.total_requests++;
+  if (disposition === "blocked") s.blocked_requests++;
+  else if (disposition === "bypassed") s.bypassed_connections++;
+  else if (disposition === "paused_allow") s.paused_allowed_requests++;
+  else s.allowed_requests++;
+  return ev;
 }
 
-class MockDesktopBackend {
-  private eventSeq = 100;
-  private eventListeners = new Set<EventListener>();
-  private statusListeners = new Set<StatusListener>();
-  private pauseTimer: ReturnType<typeof setTimeout> | null = null;
-  private ticker: ReturnType<typeof setInterval> | null = null;
+function changed(): AppStatus {
+  const active = config.filter_lists.filter((l) => l.enabled);
+  status.filter_stats.active_lists = active.length;
+  status.filter_stats.active_rules = active.reduce((sum, l) => sum + l.rule_count, 0);
+  statusListeners.forEach((fn) => fn(structuredClone(status)));
+  return status;
+}
 
-  private config: AppConfig = {
-    schema_version: 1,
-    settings: {
-      proxy_port: 8888,
-      auto_start_windows: false,
-      manage_system_proxy: true,
-      cosmetic_filtering_enabled: true,
-      https_inspection_enabled: true,
-      ca_store_scope: "local_machine_root",
-      list_update_interval_hours: 24,
-      control_pipe_name: "\\\\.\\pipe\\NetShieldWin-Control",
-      proxy_override: "localhost;127.0.0.1;::1;<local>",
-    },
-    filter_lists: [
-      {
-        id: "easylist",
-        name: "EasyList",
-        url: "https://easylist.to/easylist/easylist.txt",
-        format: "adblock",
-        enabled: true,
-        builtin: true,
-        rule_count: 68420,
-        last_updated: new Date(Date.now() - 3600_000 * 3).toISOString(),
-        etag: '"el-2026"',
-        last_error: null,
-      },
-      {
-        id: "easyprivacy",
-        name: "EasyPrivacy",
-        url: "https://easylist.to/easylist/easyprivacy.txt",
-        format: "adblock",
-        enabled: true,
-        builtin: true,
-        rule_count: 42180,
-        last_updated: new Date(Date.now() - 3600_000 * 3).toISOString(),
-        etag: '"ep-2026"',
-        last_error: null,
-      },
-      {
-        id: "easylist-germany",
-        name: "EasyList Germany",
-        url: "https://easylist.to/easylistgermany/easylistgermany.txt",
-        format: "adblock",
-        enabled: true,
-        builtin: true,
-        rule_count: 9340,
-        last_updated: new Date(Date.now() - 3600_000 * 3).toISOString(),
-        etag: '"elg-2026"',
-        last_error: null,
-      },
-      {
-        id: "hagezi-light",
-        name: "HaGeZi Multi Light",
-        url: "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/light.txt",
-        format: "hosts",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "oisd-big",
-        name: "OISD Big",
-        url: "https://big.oisd.nl/",
-        format: "auto",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "ublock-filters",
-        name: "uBlock Origin – Filters",
-        url: "https://ublockorigin.github.io/uAssetsCDN/filters/filters.min.txt",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "ublock-privacy",
-        name: "uBlock Origin – Privacy",
-        url: "https://ublockorigin.github.io/uAssetsCDN/filters/privacy.min.txt",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "ublock-badware",
-        name: "uBlock Origin – Badware Risks",
-        url: "https://ublockorigin.github.io/uAssetsCDN/filters/badware.min.txt",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "ublock-annoyances",
-        name: "uBlock Origin – Annoyances (Cookies & Popups)",
-        url: "https://ublockorigin.github.io/uAssetsCDN/filters/annoyances.min.txt",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "adguard-base",
-        name: "AdGuard Base Filter",
-        url: "https://filters.adtidy.org/extension/ublock/filters/2.txt",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "adguard-tracking",
-        name: "AdGuard Tracking Protection",
-        url: "https://filters.adtidy.org/extension/ublock/filters/3.txt",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "adguard-annoyances",
-        name: "AdGuard Annoyances (Cookies & Overlays)",
-        url: "https://filters.adtidy.org/extension/ublock/filters/14.txt",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "adguard-german",
-        name: "AdGuard German Filter",
-        url: "https://filters.adtidy.org/extension/ublock/filters/6.txt",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "easylist-cookie",
-        name: "EasyList Cookie Notices (Fanboy)",
-        url: "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "fanboy-annoyance",
-        name: "Fanboy's Annoyance List",
-        url: "https://easylist.to/easylist/fanboy-annoyance.txt",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "peter-lowe",
-        name: "Peter Lowe's Ad & Tracking List",
-        url: "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=1&mimetype=plaintext",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "hagezi-pro",
-        name: "HaGeZi Multi PRO (Adblock)",
-        url: "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "hagezi-ultimate",
-        name: "HaGeZi Multi ULTIMATE (Aggressiv)",
-        url: "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/ultimate.txt",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "hagezi-tif",
-        name: "HaGeZi Threat Intelligence (Malware/Phishing)",
-        url: "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.txt",
-        format: "adblock",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-      {
-        id: "stevenblack-hosts",
-        name: "StevenBlack Unified Hosts (Adware + Malware)",
-        url: "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
-        format: "hosts",
-        enabled: false,
-        builtin: true,
-        rule_count: 0,
-        last_updated: null,
-        etag: null,
-        last_error: null,
-      },
-    ],
-    user_rules: [
-      {
-        id: "demo-1",
-        kind: "allow_domain",
-        value: "heise.de",
-        enabled: true,
-        note: "Unterstützte Redaktion",
-      },
-      {
-        id: "demo-2",
-        kind: "block_domain",
-        value: "telemetry.example-tracker.test",
-        enabled: true,
-        note: "Manuell gesperrt",
-      },
-    ],
-    bypass_entries: [
-      { pattern: "*.sparkasse.de", category: "banking", enabled: true, builtin: true, note: "Online-Banking" },
-      { pattern: "*.deutsche-bank.de", category: "banking", enabled: true, builtin: true, note: "Online-Banking" },
-      { pattern: "*.ing.de", category: "banking", enabled: true, builtin: true, note: "Online-Banking" },
-      { pattern: "*.dkb.de", category: "banking", enabled: true, builtin: true, note: "Online-Banking" },
-      { pattern: "*.paypal.com", category: "payment", enabled: true, builtin: true, note: "Zahlungsanbieter" },
-      { pattern: "*.stripe.com", category: "payment", enabled: true, builtin: true, note: "Zahlungsanbieter" },
-      { pattern: "*.klarna.com", category: "payment", enabled: true, builtin: true, note: "Zahlungsanbieter" },
-      { pattern: "*.windowsupdate.com", category: "windows_update", enabled: true, builtin: true, note: "Windows Update" },
-      { pattern: "*.update.microsoft.com", category: "windows_update", enabled: true, builtin: true, note: "Windows Update" },
-      { pattern: "login.microsoftonline.com", category: "auth", enabled: true, builtin: true, note: "Microsoft Auth" },
-      { pattern: "accounts.google.com", category: "auth", enabled: true, builtin: true, note: "Google Auth" },
-      { pattern: "*.steampowered.com", category: "gaming_anti_cheat", enabled: true, builtin: true, note: "Steam" },
-      { pattern: "*.easyanticheat.net", category: "gaming_anti_cheat", enabled: true, builtin: true, note: "Anti-Cheat" },
-      { pattern: "pinning-demo.app.internal", category: "auto_pinning_fallback", enabled: true, builtin: false, note: "Automatisch nach TLS-Pinning-Fehler" },
-    ],
-  };
+for (let i = 420; i > 0; i--) record(Date.now() - i * 4000 - Math.random() * 3000);
+changed();
+if (typeof window !== "undefined") {
+  setInterval(() => {
+    if (status.mode.state === "stopped") return;
+    const ev = record(Date.now());
+    trafficListeners.forEach((fn) => fn(ev));
+  }, 700);
+}
 
-  private status: AppStatus = {
-    mode: { state: "running" },
-    bind_addr: 8888,
-    system_proxy_active: true,
-    cosmetic_filtering_enabled: true,
-    https_inspection_enabled: true,
-    recovered_stale_proxy: false,
-    proxy_stats: {
-      total_requests: 1482,
-      blocked_requests: 418,
-      allowed_requests: 996,
-      bypassed_connections: 68,
-      paused_allowed_requests: 0,
-      error_requests: 0,
-    },
-    filter_stats: {
-      active_rules: 119940,
-      active_lists: 3,
-      cosmetic_enabled: true,
-      engine_name: "Brave Adblock Engine (Vorschau)",
-    },
-    ca_status: {
-      initialized: true,
-      installed_in_store: true,
-      store_scope: "local_machine_root",
-      subject: "CN=NetShieldWin Local Root CA",
-      thumbprint_sha256: "A7:3F:9C:12:E4:80:5B:19:D2:41:6C:8E:F0:2A:11:9B",
-      cert_path: "C:\\Users\\Demo\\AppData\\Local\\NetShieldWin\\ca\\netshield-root-ca.cer",
-      not_after: new Date(Date.now() + 86400_000 * 365 * 5).toISOString(),
-      requires_uac_for_store_ops: true,
-    },
-  };
-
-  private chromeStatus: ChromeIntegrationStatus = {
-    registered: false,
-    registered_browsers: [],
-    manifest_path: null,
-    host_binary_path: "netshield-native-host.exe",
-    helper_script_path: "apps/native-messaging-host/register-native-host.ps1",
-    extension_dir_path: "C:\\NetShieldWin\\chrome-extension",
-    extension_id: null,
-    default_extension_id: DEFAULT_CHROME_EXTENSION_ID,
-    message: "Bereit zur 1-Klick-Installation (HKCU, ohne Admin-Rechte).",
-  };
-
-  private updaterConfig: UpdaterConfig = {
-    source_kind: "github_release",
-    remote_url: "https://api.github.com/repos/aufkoks/netshield-win/releases/latest",
-    local_dir: "",
-  };
-
-  private events: TrafficEvent[] = [];
-
-  constructor() {
-    const now = Date.now();
-    this.events = SAMPLE_TRAFFIC.slice(0, 10).map((sample, idx) => ({
-      id: idx + 1,
-      timestamp: new Date(now - (10 - idx) * 4200).toISOString(),
-      method: sample.disposition === "bypassed" ? "CONNECT" : "GET",
-      host: sample.host,
-      url: `${sample.https ? "https" : "http"}://${sample.host}${sample.path}`,
-      is_https: sample.https,
-      disposition: sample.disposition,
-      matched_rule: sample.rule,
-      list_id: sample.listId,
-      status_code: sample.disposition === "blocked" ? 204 : 200,
-      cosmetic_applied: Boolean(sample.cosmetic),
-    }));
-  }
-
-  private ensureTicker() {
-    if (this.ticker !== null) return;
-    this.ticker = setInterval(() => {
-      if (this.status.mode.state === "stopped") return;
-      const sample = SAMPLE_TRAFFIC[Math.floor(Math.random() * SAMPLE_TRAFFIC.length)];
-      const isPaused = this.status.mode.state === "paused";
-      const disposition: TrafficDisposition =
-        isPaused && sample.disposition === "blocked" ? "paused_allow" : sample.disposition;
-      const ev: TrafficEvent = {
-        id: ++this.eventSeq,
-        timestamp: new Date().toISOString(),
-        method: disposition === "bypassed" ? "CONNECT" : "GET",
-        host: sample.host,
-        url: `${sample.https ? "https" : "http"}://${sample.host}${sample.path}`,
-        is_https: sample.https,
-        disposition,
-        matched_rule: isPaused ? null : sample.rule,
-        list_id: isPaused ? null : sample.listId,
-        status_code: disposition === "blocked" ? 204 : 200,
-        cosmetic_applied: !isPaused && this.config.settings.cosmetic_filtering_enabled && Boolean(sample.cosmetic),
-      };
-      this.events.push(ev);
-      if (this.events.length > 250) {
-        this.events.shift();
-      }
-      this.status.proxy_stats.total_requests += 1;
-      if (disposition === "blocked") this.status.proxy_stats.blocked_requests += 1;
-      else if (disposition === "allowed") this.status.proxy_stats.allowed_requests += 1;
-      else if (disposition === "bypassed") this.status.proxy_stats.bypassed_connections += 1;
-      else if (disposition === "paused_allow") this.status.proxy_stats.paused_allowed_requests += 1;
-
-      this.eventListeners.forEach((fn) => fn(clone(ev)));
-    }, 2800);
-  }
-
-  private emitStatus() {
-    const snap = clone(this.status);
-    this.statusListeners.forEach((fn) => fn(snap));
-  }
-
-  private recalcFilterStats() {
-    const active = this.config.filter_lists.filter((l) => l.enabled);
-    this.status.filter_stats.active_lists = active.length;
-    this.status.filter_stats.active_rules =
-      active.reduce((sum, l) => sum + (l.rule_count || 12000), 0) +
-      this.config.user_rules.filter((r) => r.enabled).length;
-    this.status.filter_stats.cosmetic_enabled = this.config.settings.cosmetic_filtering_enabled;
-  }
-
-  subscribeEvents(cb: EventListener): () => void {
-    this.ensureTicker();
-    this.eventListeners.add(cb);
-    return () => {
-      this.eventListeners.delete(cb);
-    };
-  }
-
-  subscribeStatus(cb: StatusListener): () => void {
-    this.statusListeners.add(cb);
-    return () => {
-      this.statusListeners.delete(cb);
-    };
-  }
-
-  async getStatus(): Promise<AppStatus> {
-    return clone(this.status);
-  }
-
-  async getConfig(): Promise<AppConfig> {
-    return clone(this.config);
-  }
-
-  async startProtection(): Promise<AppStatus> {
-    if (this.pauseTimer) clearTimeout(this.pauseTimer);
-    this.status.mode = { state: "running" };
-    this.status.bind_addr = this.config.settings.proxy_port;
-    this.status.system_proxy_active = this.config.settings.manage_system_proxy;
-    this.emitStatus();
-    return clone(this.status);
-  }
-
-  async stopProtection(): Promise<AppStatus> {
-    if (this.pauseTimer) clearTimeout(this.pauseTimer);
-    this.status.mode = { state: "stopped" };
-    this.status.bind_addr = null;
-    this.status.system_proxy_active = false;
-    this.emitStatus();
-    return clone(this.status);
-  }
-
-  async pauseProtection(durationSecs: number): Promise<AppStatus> {
-    if (this.pauseTimer) clearTimeout(this.pauseTimer);
-    const until = new Date(Date.now() + durationSecs * 1000).toISOString();
-    this.status.mode = { state: "paused", until };
-    this.pauseTimer = setTimeout(() => {
-      if (this.status.mode.state === "paused") {
-        this.status.mode = { state: "running" };
-        this.emitStatus();
-      }
-    }, durationSecs * 1000);
-    this.emitStatus();
-    return clone(this.status);
-  }
-
-  async resumeProtection(): Promise<AppStatus> {
-    if (this.pauseTimer) clearTimeout(this.pauseTimer);
-    this.status.mode = { state: "running" };
-    this.emitStatus();
-    return clone(this.status);
-  }
-
-  async getRecentEvents(limit: number, domainFilter?: string | null): Promise<TrafficEvent[]> {
-    const filter = domainFilter?.trim().toLowerCase();
-    const filtered = filter
-      ? this.events.filter((e) => e.host.toLowerCase().includes(filter))
-      : this.events;
-    return clone(filtered.slice(-limit).reverse());
-  }
-
-  async getDomainStats(domain: string): Promise<DomainStats> {
-    const norm = domain.trim().toLowerCase();
-    const matching = this.events.filter((e) => e.host.toLowerCase() === norm);
-    return {
-      domain: norm,
-      total_requests: matching.length,
-      blocked_requests: matching.filter((e) => e.disposition === "blocked").length,
-      allowed_requests: matching.filter((e) => e.disposition === "allowed").length,
-      bypassed_connections: matching.filter((e) => e.disposition === "bypassed").length,
-      is_whitelisted: this.config.user_rules.some((r) => r.enabled && r.kind === "allow_domain" && r.value === norm),
-      is_blocked_by_user: this.config.user_rules.some((r) => r.enabled && r.kind === "block_domain" && r.value === norm),
-      is_bypassed: this.config.bypass_entries.some((b) => b.enabled && b.pattern.includes(norm)),
-      cosmetic_disabled: this.config.user_rules.some(
-        (r) => r.enabled && r.kind === "disable_cosmetic_domain" && r.value === norm
-      ),
-    };
-  }
-
-  async quickAllowDomain(domain: string): Promise<void> {
-    const norm = domain.trim().toLowerCase();
-    this.config.user_rules = this.config.user_rules.filter(
-      (r) => !(r.value === norm && (r.kind === "allow_domain" || r.kind === "block_domain"))
+function bypassEntries(): BypassEntry[] {
+  const own = new Set(config.bypass_entries.map((e) => e.pattern));
+  const builtin = catalog.profiles
+    .filter((p) => !config.disabled_app_profiles.includes(p.id))
+    .flatMap((p) =>
+      p.domains
+        .filter((d) => !own.has(d))
+        .map((pattern): BypassEntry => ({
+          pattern,
+          category: "app",
+          enabled: true,
+          builtin: true,
+          note: p.name,
+        }))
     );
-    this.config.user_rules.push({
-      id: `rule-${Date.now()}`,
-      kind: "allow_domain",
-      value: norm,
-      enabled: true,
-      note: "1-Klick-Whitelist",
-    });
-    this.recalcFilterStats();
-  }
+  return [...config.bypass_entries, ...builtin];
+}
 
-  async quickBlockDomain(domain: string): Promise<void> {
-    const norm = domain.trim().toLowerCase();
-    this.config.user_rules = this.config.user_rules.filter(
-      (r) => !(r.value === norm && (r.kind === "allow_domain" || r.kind === "block_domain"))
-    );
-    this.config.user_rules.push({
-      id: `rule-${Date.now()}`,
-      kind: "block_domain",
-      value: norm,
-      enabled: true,
-      note: "1-Klick-Block",
-    });
-    this.recalcFilterStats();
-  }
+function setDomainRule(domain: string, kind: UserRule["kind"]) {
+  config.user_rules = config.user_rules.filter((r) => r.value !== domain);
+  config.user_rules.push({ id: crypto.randomUUID(), kind, value: domain, enabled: true, note: null });
+}
 
-  async removeDomainRules(domain: string): Promise<void> {
-    const norm = domain.trim().toLowerCase();
-    this.config.user_rules = this.config.user_rules.filter((r) => r.value !== norm);
-    this.recalcFilterStats();
-  }
+const isCatalogDomain = (d: string) => catalog.profiles.some((p) => p.domains.includes(d));
 
-  async setDomainCosmeticDisabled(domain: string, disabled: boolean): Promise<void> {
-    const norm = domain.trim().toLowerCase();
-    this.config.user_rules = this.config.user_rules.filter(
-      (r) => !(r.kind === "disable_cosmetic_domain" && r.value === norm)
-    );
-    if (disabled) {
-      this.config.user_rules.push({
-        id: `cos-${Date.now()}`,
-        kind: "disable_cosmetic_domain",
-        value: norm,
-        enabled: true,
-        note: "Kosmetisches Filtern deaktiviert",
-      });
-    }
-    this.recalcFilterStats();
-  }
-
-  async setUserRules(rules: UserRule[]): Promise<void> {
-    this.config.user_rules = clone(rules);
-    this.recalcFilterStats();
-  }
-
-  async addBypassDomain(domain: string): Promise<void> {
-    const norm = domain.trim().toLowerCase();
-    if (!this.config.bypass_entries.some((e) => e.pattern.toLowerCase() === norm)) {
-      this.config.bypass_entries.push({
-        pattern: norm,
+const commands: Record<string, (a: Args) => unknown> = {
+  get_status: () => status,
+  get_config: () => config,
+  start_protection: () => {
+    clearTimeout(pauseTimer);
+    status.mode = { state: "running" };
+    status.bind_addr = config.settings.proxy_port;
+    status.system_proxy_active = true;
+    return changed();
+  },
+  stop_protection: () => {
+    clearTimeout(pauseTimer);
+    status.mode = { state: "stopped" };
+    status.bind_addr = null;
+    status.system_proxy_active = false;
+    return changed();
+  },
+  pause_protection: ({ durationSecs }) => {
+    clearTimeout(pauseTimer);
+    status.mode = {
+      state: "paused",
+      until: new Date(Date.now() + durationSecs * 1000).toISOString(),
+    };
+    pauseTimer = setTimeout(() => commands.resume_protection({}), durationSecs * 1000);
+    return changed();
+  },
+  resume_protection: () => {
+    clearTimeout(pauseTimer);
+    status.mode = { state: "running" };
+    return changed();
+  },
+  get_recent_events: ({ limit }) => events.slice(-limit).reverse(),
+  quick_allow_domain: ({ domain }) => setDomainRule(domain, "allow_domain"),
+  quick_block_domain: ({ domain }) => setDomainRule(domain, "block_domain"),
+  set_user_rules: ({ rules }) => {
+    config.user_rules = rules;
+  },
+  add_bypass_domain: ({ domain }) => {
+    config.bypass_entries = config.bypass_entries.filter((e) => e.pattern !== domain);
+    if (!isCatalogDomain(domain)) {
+      config.bypass_entries.push({
+        pattern: domain,
         category: "user_custom",
         enabled: true,
         builtin: false,
-        note: "Manuell hinzugefügt",
+        note: null,
       });
     }
-  }
-
-  async removeBypassDomain(domain: string): Promise<void> {
-    const norm = domain.trim().toLowerCase();
-    this.config.bypass_entries = this.config.bypass_entries.filter(
-      (e) => e.pattern.toLowerCase() !== norm
-    );
-  }
-
-  async listBypassEntries(): Promise<BypassEntry[]> {
-    return clone(this.config.bypass_entries);
-  }
-
-  async listFilterLists(): Promise<FilterListEntry[]> {
-    return clone(this.config.filter_lists);
-  }
-
-  async toggleFilterList(id: string, enabled: boolean): Promise<void> {
-    const list = this.config.filter_lists.find((l) => l.id === id);
-    if (list) {
-      list.enabled = enabled;
-      if (enabled && list.rule_count === 0) {
-        list.rule_count = 14850;
-      }
-      this.recalcFilterStats();
-      this.emitStatus();
+  },
+  remove_bypass_domain: ({ domain }) => {
+    config.bypass_entries = config.bypass_entries.filter((e) => e.pattern !== domain);
+    if (isCatalogDomain(domain)) {
+      config.bypass_entries.push({
+        pattern: domain,
+        category: "user_custom",
+        enabled: false,
+        builtin: true,
+        note: null,
+      });
     }
-  }
-
-  async addCustomList(name: string, url: string): Promise<void> {
-    this.config.filter_lists.push({
+  },
+  list_bypass_entries: bypassEntries,
+  list_app_profiles: () =>
+    catalog.profiles.map(
+      (p): AppProfileState => ({ ...p, enabled: !config.disabled_app_profiles.includes(p.id) })
+    ),
+  set_app_profile_enabled: ({ id, enabled }) => {
+    config.disabled_app_profiles = config.disabled_app_profiles.filter((p) => p !== id);
+    if (!enabled) config.disabled_app_profiles.push(id);
+  },
+  toggle_filter_list: async ({ id, enabled }) => {
+    await wait(400);
+    const list = config.filter_lists.find((l) => l.id === id)!;
+    list.enabled = enabled;
+    if (enabled && !list.rule_count) {
+      list.rule_count = 14850;
+      list.last_updated = new Date().toISOString();
+    }
+    changed();
+  },
+  add_custom_list: async ({ name, url }) => {
+    await wait(400);
+    config.filter_lists.push({
       id: `custom-${Date.now()}`,
-      name: name.trim(),
-      url: url.trim(),
+      name,
+      url,
       format: "auto",
       enabled: true,
       builtin: false,
       rule_count: 0,
       last_updated: null,
       etag: null,
-      last_error: null,
+      last_error: "Server nicht erreichbar",
     });
-    this.recalcFilterStats();
-    this.emitStatus();
-  }
-
-  async updateFilterLists(): Promise<ListUpdateReport> {
-    await new Promise((r) => setTimeout(r, 650));
-    const now = new Date().toISOString();
-    const items = this.config.filter_lists
+    changed();
+  },
+  remove_custom_list: ({ id }) => {
+    config.filter_lists = config.filter_lists.filter((l) => l.id !== id);
+    changed();
+  },
+  update_filter_lists: async () => {
+    await wait(900);
+    config.filter_lists
       .filter((l) => l.enabled)
-      .map((l) => {
-        const nextCount = l.rule_count > 0 ? l.rule_count + Math.floor(Math.random() * 120) : 18420;
-        l.rule_count = nextCount;
-        l.last_updated = now;
-        l.last_error = null;
-        return {
-          id: l.id,
-          name: l.name,
-          updated: true,
-          not_modified: false,
-          rule_count: nextCount,
-          error: null,
-        };
-      });
-    this.recalcFilterStats();
-    this.emitStatus();
+      .forEach((l) => (l.last_updated = new Date().toISOString()));
+    return { items: [], total_active_rules: changed().filter_stats.active_rules };
+  },
+  install_ca: async () => {
+    await wait(600);
+    status.ca_status.installed_in_store = true;
+    changed();
+    return status.ca_status;
+  },
+  uninstall_ca: () => {
+    status.ca_status.installed_in_store = false;
+    changed();
+    return status.ca_status;
+  },
+  reset_system_proxy: () => void commands.stop_protection({}),
+  update_settings: ({ settings }) => {
+    config.settings = settings;
+    status.https_inspection_enabled = settings.https_inspection_enabled;
+    status.cosmetic_filtering_enabled = settings.cosmetic_filtering_enabled;
+    changed();
+    return config;
+  },
+  get_autostart_enabled: () => config.settings.auto_start_windows,
+  set_autostart_enabled: ({ enabled }) => (config.settings.auto_start_windows = enabled),
+  get_chrome_integration_status: () => chrome,
+  install_chrome_extension: async () => {
+    await wait(400);
+    chrome = { ...chrome, registered: true, registered_browsers: ["Google Chrome", "Microsoft Edge"] };
     return {
-      items,
-      total_active_rules: this.status.filter_stats.active_rules,
-    };
-  }
-
-  async installCa(): Promise<CaStatus> {
-    await new Promise((r) => setTimeout(r, 450));
-    this.status.ca_status.initialized = true;
-    this.status.ca_status.installed_in_store = true;
-    this.emitStatus();
-    return clone(this.status.ca_status);
-  }
-
-  async uninstallCa(): Promise<CaStatus> {
-    await new Promise((r) => setTimeout(r, 350));
-    this.status.ca_status.installed_in_store = false;
-    this.emitStatus();
-    return clone(this.status.ca_status);
-  }
-
-  async resetSystemProxy(): Promise<void> {
-    this.status.system_proxy_active = false;
-    this.emitStatus();
-  }
-
-  async updateSettings(settings: AppSettings): Promise<AppConfig> {
-    this.config.settings = clone(settings);
-    this.status.cosmetic_filtering_enabled = settings.cosmetic_filtering_enabled;
-    this.status.https_inspection_enabled = settings.https_inspection_enabled;
-    this.status.filter_stats.cosmetic_enabled = settings.cosmetic_filtering_enabled;
-    this.emitStatus();
-    return clone(this.config);
-  }
-
-  async getAutostartEnabled(): Promise<boolean> {
-    return this.config.settings.auto_start_windows;
-  }
-
-  async setAutostartEnabled(enabled: boolean): Promise<boolean> {
-    this.config.settings.auto_start_windows = enabled;
-    return enabled;
-  }
-
-  async getChromeIntegrationStatus(): Promise<ChromeIntegrationStatus> {
-    return clone(this.chromeStatus);
-  }
-
-  async registerChromeExtension(extensionId?: string | null): Promise<ChromeIntegrationStatus> {
-    await new Promise((r) => setTimeout(r, 300));
-    const resolvedId = extensionId?.trim() || DEFAULT_CHROME_EXTENSION_ID;
-    this.chromeStatus = {
-      registered: true,
-      registered_browsers: ["Google Chrome", "Microsoft Edge", "Brave"],
-      manifest_path: "C:\\Users\\Demo\\AppData\\Local\\NetShieldWin\\native-messaging\\com.netshield.win.json",
-      host_binary_path: "C:\\Users\\Demo\\AppData\\Local\\NetShieldWin\\netshield-native-host.exe",
-      helper_script_path: "apps/native-messaging-host/register-native-host.ps1",
-      extension_dir_path: "C:\\NetShieldWin\\chrome-extension",
-      extension_id: resolvedId,
-      default_extension_id: DEFAULT_CHROME_EXTENSION_ID,
-      message: "Native Messaging Host erfolgreich im HKCU-Benutzerprofil registriert (Vorschau).",
-    };
-    return clone(this.chromeStatus);
-  }
-
-  async installChromeExtension(extensionId?: string | null): Promise<ChromeInstallLaunchResult> {
-    const status = await this.registerChromeExtension(extensionId);
-    return {
-      extension_id: status.extension_id ?? DEFAULT_CHROME_EXTENSION_ID,
-      extension_dir_path: status.extension_dir_path,
+      extension_id: DEFAULT_CHROME_EXTENSION_ID,
+      extension_dir_path: chrome.extension_dir_path,
       explorer_opened: true,
       chrome_opened: true,
-      status,
-      message:
-        "HKCU-Host registriert, Extension-Ordner im Explorer und chrome://extensions in Chrome geöffnet (Vorschau).",
+      status: chrome,
+      message: "",
     };
-  }
-
-  async getUpdaterConfig(): Promise<UpdaterConfig> {
-    return clone(this.updaterConfig);
-  }
-
-  async setUpdaterConfig(config: UpdaterConfig): Promise<UpdaterConfig> {
-    this.updaterConfig = clone(config);
-    return clone(this.updaterConfig);
-  }
-
-  async checkAppUpdate(): Promise<UpdateCheckResult> {
-    await new Promise((r) => setTimeout(r, 300));
-    const configured =
-      this.updaterConfig.source_kind === "local_dir"
-        ? Boolean(this.updaterConfig.local_dir.trim())
-        : Boolean(this.updaterConfig.remote_url.trim());
-    if (!configured) {
-      return {
-        current_version: "0.1.0",
-        latest_version: null,
-        update_available: false,
-        source_configured: false,
-        source_kind: this.updaterConfig.source_kind,
-        asset_name: null,
-        asset_url_or_path: null,
-        is_local_file: this.updaterConfig.source_kind === "local_dir",
-        expected_sha256: null,
-        release_notes: null,
-        message: "Noch keine Update-Quelle konfiguriert. Trage eine GitHub-Releases-URL oder einen lokalen Release-Ordner ein.",
-      };
-    }
+  },
+  register_chrome_extension: () => (chrome = { ...chrome, registered: true }),
+  get_updater_config: () => updater,
+  set_updater_config: (a) => (updater = a.config),
+  check_app_update: async () => {
+    await wait(500);
+    const version = process.env.NEXT_PUBLIC_APP_VERSION!;
     return {
-      current_version: "0.1.0",
-      latest_version: "0.1.0",
+      current_version: version,
+      latest_version: version,
       update_available: false,
       source_configured: true,
-      source_kind: this.updaterConfig.source_kind,
-      asset_name: "NetShieldWin_0.1.0_x64-setup.exe",
+      source_kind: updater.source_kind,
+      asset_name: null,
       asset_url_or_path: null,
-      is_local_file: this.updaterConfig.source_kind === "local_dir",
+      is_local_file: false,
       expected_sha256: null,
       release_notes: null,
-      message: "Aktuell — installierte Version v0.1.0 ist auf dem neuesten Stand (Vorschau).",
+      message: "NetShieldWin ist auf dem neuesten Stand.",
     };
-  }
+  },
+  install_app_update: () => {
+    throw new Error("In der Vorschau nicht verfügbar");
+  },
+};
 
-  async installAppUpdate(): Promise<UpdateInstallResult> {
-    throw new Error("Im Browser-Demo-Modus nicht verfügbar.");
-  }
+export async function callMock(command: string, args: Args = {}): Promise<unknown> {
+  return structuredClone(await commands[command](structuredClone(args)));
 }
 
-export const mockBackend = new MockDesktopBackend();
+export function subscribeMock(event: string, callback: (payload: any) => void): () => void {
+  const target: Set<(payload: any) => void> | null =
+    event === "traffic-event"
+      ? trafficListeners
+      : event === "status-changed"
+        ? statusListeners
+        : null;
+  target?.add(callback);
+  return () => void target?.delete(callback);
+}
