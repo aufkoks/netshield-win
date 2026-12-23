@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use tokio::sync::broadcast;
 
 use crate::{
-    AppConfig, AppProfileState, AppSettings, AppStatus, BypassEntry, CaStatus, ContractError,
+    AppConfig, AppProfile, AppSettings, AppStatus, BypassEntry, CaStatus, ContractError,
     ControlCommand, ControlPayload, DomainStats, FilterListEntry, ListUpdateReport, TrafficEvent,
     UserRule,
 };
@@ -36,8 +36,7 @@ pub trait AppController: Send + Sync {
     async fn remove_bypass_domain(&self, domain: &str) -> Result<(), ContractError>;
     fn list_bypass_entries(&self) -> Vec<BypassEntry>;
 
-    fn list_app_profiles(&self) -> Vec<AppProfileState>;
-    async fn set_app_profile_enabled(&self, id: &str, enabled: bool) -> Result<(), ContractError>;
+    fn list_app_profiles(&self) -> Vec<AppProfile>;
 
     fn list_filter_lists(&self) -> Vec<FilterListEntry>;
     async fn toggle_filter_list(&self, id: &str, enabled: bool) -> Result<(), ContractError>;

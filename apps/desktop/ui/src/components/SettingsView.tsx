@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActionIcon,
-  Badge,
   Button,
   Code,
   CopyButton,
@@ -11,7 +10,6 @@ import {
   NumberInput,
   SegmentedControl,
   Select,
-  Stack,
   Switch,
   Text,
   TextInput,
@@ -21,9 +19,13 @@ import {
 } from "@mantine/core";
 import { IconCheck, IconCopy } from "@tabler/icons-react";
 import { desktopApi } from "@/api/client";
+import { useCalm } from "@/components/AppShell";
+import { programName } from "@/components/format";
 import { useNetShield } from "@/components/NetShieldProvider";
-import { PageHead, Row, Rows, Section } from "@/components/ui";
-import type { AppSettings, UpdateCheckResult, UpdaterConfig } from "@/types/contracts";
+import { Card, Empty, More, PageHead, Row, RowButton, Section } from "@/components/ui";
+import ui from "@/components/ui.module.css";
+import { LANGUAGES, useI18n, type Language } from "@/i18n";
+import type { AppSettings, BrowserStatus, UpdateCheckResult, UpdaterConfig } from "@/types/contracts";
 import classes from "./SettingsView.module.css";
 
 type BooleanSetting = {
@@ -44,8 +46,58 @@ function Toggle({ name, title, hint, disabled }: { name: BooleanSetting; title: 
   );
 }
 
+function General() {
+  const { autostart, run } = useNetShield();
+  const { t, language, setLanguage } = useI18n();
+  const { colorScheme, setColorScheme } = useMantineColorScheme();
+  const [calm, setCalm] = useCalm();
+  const s = t.settings;
+
+  return (
+    <Section title={s.general}>
+      <Row title={s.language}>
+        <Select
+          w={160}
+          value={language}
+          allowDeselect={false}
+          aria-label={s.language}
+          data={Object.entries(LANGUAGES).map(([value, label]) => ({ value, label }))}
+          onChange={(v) => v && setLanguage(v as Language)}
+        />
+      </Row>
+      <Row title={s.autostart} hint={s.autostartHint}>
+        <Switch
+          checked={autostart}
+          aria-label={s.autostart}
+          onChange={(e) => {
+            const enabled = e.currentTarget.checked;
+            void run(() => desktopApi.setAutostartEnabled(enabled));
+          }}
+        />
+      </Row>
+      <Row title={s.calm} hint={s.calmHint}>
+        <Switch checked={calm} aria-label={s.calm} onChange={(e) => setCalm(e.currentTarget.checked)} />
+      </Row>
+      <Row title={s.look}>
+        <SegmentedControl
+          value={colorScheme}
+          onChange={(v) => setColorScheme(v as MantineColorScheme)}
+          aria-label={s.look}
+          data={[
+            { value: "dark", label: s.dark },
+            { value: "light", label: s.light },
+            { value: "auto", label: s.system },
+          ]}
+        />
+      </Row>
+    </Section>
+  );
+}
+
 function Certificate() {
   const { status, run } = useNetShield();
+  const { t } = useI18n();
+  const s = t.settings;
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const installed = status.ca_status.installed_in_store;
@@ -58,38 +110,28 @@ function Certificate() {
 
   return (
     <>
-      <Row
-        title={
-          <>
-            Sicherheitszertifikat{" "}
-            <Badge ml={6} variant="light" color={installed ? "mint" : "honey"} tt="none">
-              {installed ? "Installiert" : "Fehlt"}
-            </Badge>
-          </>
-        }
-        hint="Damit kann NetShieldWin Werbung auch in verschlüsselten Webseiten entfernen. Es wurde auf deinem PC erzeugt, und der Schlüssel dazu verlässt ihn nie."
-      >
+      <Row title={s.cert} hint={installed ? s.certOn : s.certOff}>
         {installed ? (
-          <Button variant="default" loading={busy} onClick={() => setConfirm(true)}>
-            Entfernen
+          <Button loading={busy} onClick={() => setConfirm(true)}>
+            {s.remove}
           </Button>
         ) : (
-          <Button loading={busy} onClick={() => act(desktopApi.installCa, "Zertifikat installiert")}>
-            Installieren
+          <Button variant="filled" loading={busy} onClick={() => act(desktopApi.installCa, s.certInstalled)}>
+            {s.install}
           </Button>
         )}
       </Row>
-      <Modal opened={confirm} onClose={() => setConfirm(false)} title={<Title order={2}>Zertifikat entfernen?</Title>}>
-        <Text>
-          Danach werden nur noch ganze Werbeadressen gesperrt. Auf vielen Webseiten erscheint wieder Werbung.
-          Du kannst es jederzeit neu installieren.
-        </Text>
+      <Modal
+        opened={confirm}
+        onClose={() => setConfirm(false)}
+        closeButtonProps={{ "aria-label": t.close }}
+        title={<Title order={2}>{s.certAsk}</Title>}
+      >
+        <Text>{s.certAskHint}</Text>
         <div className={classes.buttons}>
-          <Button variant="default" onClick={() => setConfirm(false)}>
-            Behalten
-          </Button>
-          <Button color="coral" onClick={() => act(desktopApi.uninstallCa, "Zertifikat entfernt")}>
-            Zertifikat entfernen
+          <Button onClick={() => setConfirm(false)}>{s.keep}</Button>
+          <Button variant="filled" data-danger onClick={() => act(desktopApi.uninstallCa, s.certRemoved)}>
+            {s.remove}
           </Button>
         </div>
       </Modal>
@@ -97,68 +139,184 @@ function Certificate() {
   );
 }
 
-function Browser() {
-  const { chrome, run } = useNetShield();
-  const [busy, setBusy] = useState(false);
-  const path = chrome.extension_dir_path;
+/** Programme außerhalb des Katalogs, von denen zuletzt etwas blockiert wurde. */
+function Trouble() {
+  const { events, programNames, bypass, run } = useNetShield();
+  const { t, num } = useI18n();
+  const s = t.settings;
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const programs = useMemo(() => {
+    const free = new Set(bypass.filter((b) => b.enabled).map((b) => b.pattern));
+    const seen = new Map<string, Set<string>>();
+    for (const ev of events) {
+      if (ev.disposition !== "blocked" || !ev.process || free.has(ev.host)) continue;
+      // Browser und bekannte Programme haben einen Klarnamen und gehören nicht hierher.
+      if (programName(ev.process, programNames) !== ev.process) continue;
+      seen.set(ev.process, (seen.get(ev.process) ?? new Set()).add(ev.host));
+    }
+    return [...seen].slice(0, 8);
+  }, [events, bypass, programNames]);
 
   return (
-    <Rows>
-      <Row
-        title={
-          <>
-            Verbindung zum Browser{" "}
-            <Badge ml={6} variant="light" color={chrome.registered ? "mint" : "gray"} tt="none">
-              {chrome.registered ? "Eingerichtet" : "Nicht eingerichtet"}
-            </Badge>
-          </>
-        }
-        hint={
-          chrome.registered_browsers.length
-            ? `Vorbereitet für ${chrome.registered_browsers.join(", ")}.`
-            : "Steuert den Schutz pro Webseite. Für Chrome, Edge und Brave."
-        }
+    <>
+      <RowButton title={s.trouble} hint={s.troubleHint} onClick={() => setOpen(true)} />
+      <Modal
+        opened={open}
+        onClose={() => setOpen(false)}
+        closeButtonProps={{ "aria-label": t.close }}
+        title={<Title order={2}>{s.trouble}</Title>}
       >
-        <Button
-          variant={chrome.registered ? "default" : "filled"}
-          loading={busy}
-          onClick={async () => {
-            setBusy(true);
-            await run(async () => {
-              const result = await desktopApi.installChromeExtension();
-              if (!result.chrome_opened) {
-                throw new Error("Chrome wurde nicht gefunden. Öffne die Seite chrome://extensions von Hand.");
-              }
-            }, "Ordner und Browser geöffnet");
-            setBusy(false);
-          }}
-        >
-          {chrome.registered ? "Erneut öffnen" : "Einrichten"}
-        </Button>
-      </Row>
+        {programs.length ? (
+          <>
+            <Text mb={12}>{s.troubleIntro}</Text>
+            <div className={`${classes.list} ${ui.divided}`}>
+              {programs.map(([process, hosts]) => (
+                <Row
+                  key={process}
+                  title={process}
+                  hint={`${[...hosts].slice(0, 3).join(", ")}${hosts.size > 3 ? ` ${s.and(num(hosts.size - 3))}` : ""}`}
+                >
+                  <Button
+                    loading={busy === process}
+                    onClick={async () => {
+                      setBusy(process);
+                      await run(async () => {
+                        for (const host of hosts) await desktopApi.addBypassDomain(host);
+                      }, s.unblocked(process));
+                      setBusy(null);
+                    }}
+                  >
+                    {s.unblock}
+                  </Button>
+                </Row>
+              ))}
+            </div>
+          </>
+        ) : (
+          <Empty title={s.troubleNone}>{s.troubleNoneHint}</Empty>
+        )}
+      </Modal>
+    </>
+  );
+}
+
+function Repair() {
+  const { run } = useNetShield();
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Row title={t.settings.noNet} hint={t.settings.noNetHint}>
+      <Button
+        loading={busy}
+        onClick={async () => {
+          setBusy(true);
+          await run(desktopApi.resetSystemProxy, t.settings.repaired);
+          setBusy(false);
+        }}
+      >
+        {t.settings.repair}
+      </Button>
+    </Row>
+  );
+}
+
+function ExtensionSteps({ browser }: { browser: BrowserStatus }) {
+  const { t } = useI18n();
+  const s = t.settings;
+  if (browser.one_click) return <Text>{s.extOneClick}</Text>;
+  const firefox = browser.id === "firefox";
+
+  return (
+    <>
       <ol className={classes.steps}>
-        <li>Klicke auf „Einrichten“. Es öffnen sich ein Ordner und die Erweiterungsseite deines Browsers.</li>
-        <li>Schalte im Browser oben rechts den Entwicklermodus ein.</li>
-        <li>Ziehe den Ordner in das Browserfenster.</li>
+        <li>
+          {s.extOpen(browser.name)}
+          <div className={classes.path}>
+            <Code>{browser.extensions_page}</Code>
+            <CopyButton value={browser.extensions_page}>
+              {({ copied, copy }) => (
+                <ActionIcon variant="subtle" color="gray" size={44} onClick={copy} aria-label={s.copyAddress}>
+                  {copied ? <IconCheck size={20} /> : <IconCopy size={20} />}
+                </ActionIcon>
+              )}
+            </CopyButton>
+          </div>
+        </li>
+        {!firefox && <li>{s.extDevMode}</li>}
+        <li>{firefox ? s.extFirefox : s.extDrag}</li>
       </ol>
-      {path && (
-        <div className={classes.path}>
-          <Code>{path}</Code>
-          <CopyButton value={path}>
-            {({ copied, copy }) => (
-              <ActionIcon variant="subtle" color="gray" size={40} onClick={copy} aria-label="Ordnerpfad kopieren">
-                {copied ? <IconCheck size={18} /> : <IconCopy size={18} />}
-              </ActionIcon>
-            )}
-          </CopyButton>
-        </div>
+      {firefox && (
+        <Text size="sm" c="dimmed">
+          {s.extFirefoxNote}
+        </Text>
       )}
-    </Rows>
+    </>
+  );
+}
+
+function Extension() {
+  const { browsers, run } = useNetShield();
+  const { t } = useI18n();
+  const s = t.settings;
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [next, setNext] = useState<BrowserStatus | null>(null);
+  const connected = browsers.filter((b) => b.connected).map((b) => b.name);
+  const close = () => {
+    setOpen(false);
+    setNext(null);
+  };
+
+  return (
+    <>
+      <Row title={s.extension} hint={connected.length ? s.extensionOn(connected.join(", ")) : s.extensionHint}>
+        <Button onClick={() => setOpen(true)}>{s.setUp}</Button>
+      </Row>
+      <Modal
+        opened={open}
+        onClose={close}
+        closeButtonProps={{ "aria-label": t.close }}
+        title={<Title order={2}>{next ? s.extNext : s.extension}</Title>}
+      >
+        {next ? (
+          <>
+            <ExtensionSteps browser={next} />
+            <Button fullWidth variant="filled" mt={24} onClick={close}>
+              {s.done}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Text mb={12}>{browsers.length ? s.extPick : s.extNone}</Text>
+            <div className={`${classes.list} ${ui.divided}`}>
+              {browsers.map((browser) => (
+                <Row key={browser.id} title={browser.name} hint={browser.connected && s.extReady}>
+                  <Button
+                    aria-label={`${browser.name}: ${s.setUp}`}
+                    loading={busy === browser.id}
+                    onClick={async () => {
+                      setBusy(browser.id);
+                      if (await run(() => desktopApi.installExtension(browser.id))) setNext(browser);
+                      setBusy(null);
+                    }}
+                  >
+                    {s.setUp}
+                  </Button>
+                </Row>
+              ))}
+            </div>
+          </>
+        )}
+      </Modal>
+    </>
   );
 }
 
 function Updates() {
   const { run } = useNetShield();
+  const { t } = useI18n();
+  const s = t.settings;
   const [result, setResult] = useState<UpdateCheckResult | null>(null);
   const [busy, setBusy] = useState(false);
   const act = async (action: () => Promise<unknown>) => {
@@ -167,22 +325,19 @@ function Updates() {
     setBusy(false);
   };
 
+  let hint = s.updateHint;
+  if (result?.update_available) hint = s.available(result.latest_version ?? "");
+  else if (result) hint = result.source_configured ? s.upToDate : s.noSource;
+
   return (
-    <Row
-      title={`Version ${process.env.NEXT_PUBLIC_APP_VERSION}`}
-      hint={result?.message ?? "Prüft, ob es eine neuere Version gibt."}
-    >
+    <Row title={s.version(process.env.NEXT_PUBLIC_APP_VERSION!)} hint={hint}>
       {result?.update_available ? (
-        <Button loading={busy} onClick={() => act(desktopApi.installAppUpdate)}>
-          Version {result.latest_version} installieren
+        <Button variant="filled" loading={busy} onClick={() => act(desktopApi.installAppUpdate)}>
+          {s.installUpdate}
         </Button>
       ) : (
-        <Button
-          variant="default"
-          loading={busy}
-          onClick={() => act(async () => setResult(await desktopApi.checkAppUpdate()))}
-        >
-          Nach Updates suchen
+        <Button loading={busy} onClick={() => act(async () => setResult(await desktopApi.checkAppUpdate()))}>
+          {s.check}
         </Button>
       )}
     </Row>
@@ -191,6 +346,8 @@ function Updates() {
 
 function Advanced() {
   const { config, saveSettings, run } = useNetShield();
+  const { t } = useI18n();
+  const s = t.settings;
   const { settings } = config;
   const [port, setPort] = useState<number | string>(settings.proxy_port);
   const [override, setOverride] = useState(settings.proxy_override);
@@ -205,49 +362,61 @@ function Advanced() {
   const local = updater?.source_kind === "local_dir";
 
   return (
-    <Rows>
+    <div className={ui.divided}>
       <Toggle
-        name="manage_system_proxy"
-        title="Windows automatisch einstellen"
-        hint="Trägt NetShieldWin beim Einschalten in die Windows-Netzwerkeinstellungen ein und stellt sie beim Ausschalten wieder her."
+        name="browser_only_inspection"
+        title={s.browserOnly}
+        hint={s.browserOnlyHint}
+        disabled={!settings.https_inspection_enabled}
       />
+      <Toggle name="manage_system_proxy" title={s.autoProxy} hint={s.autoProxyHint} />
+      <Row title={s.interval}>
+        <Select
+          w={200}
+          value={String(settings.list_update_interval_hours)}
+          allowDeselect={false}
+          aria-label={s.interval}
+          data={[6, 12, 24, 48].map((n) => ({ value: String(n), label: s.hours(n) }))}
+          onChange={(v) => v && saveSettings({ list_update_interval_hours: Number(v) })}
+        />
+      </Row>
       <form
         className={classes.field}
         onSubmit={(e) => {
           e.preventDefault();
-          if (!badPort) void saveSettings({ proxy_port: port }, "Port geändert");
+          if (!badPort) void saveSettings({ proxy_port: port }, s.saved);
         }}
       >
         <NumberInput
-          label="Lokaler Port"
-          description="Nur ändern, wenn ein anderes Programm den Port benutzt."
+          label={s.port}
+          description={s.portHint}
           value={port}
           onChange={setPort}
           allowDecimal={false}
           allowNegative={false}
           hideControls
-          error={badPort && "Wähle eine Zahl zwischen 1024 und 65535."}
+          error={badPort && s.portError}
         />
-        <Button type="submit" variant="default" disabled={badPort || port === settings.proxy_port}>
-          Port speichern
+        <Button type="submit" disabled={badPort || port === settings.proxy_port}>
+          {s.save}
         </Button>
       </form>
       <form
         className={classes.field}
         onSubmit={(e) => {
           e.preventDefault();
-          void saveSettings({ proxy_override: override }, "Adressen gespeichert");
+          void saveSettings({ proxy_override: override }, s.saved);
         }}
       >
         <TextInput
-          label="Adressen, die Windows direkt verbindet"
-          description="Zum Beispiel Geräte im Firmennetz, getrennt durch Semikolon."
-          placeholder="intranet.firma.de;*.firma.lan"
+          label={s.direct}
+          description={s.directHint}
+          placeholder="intranet.example.com;*.example.lan"
           value={override}
           onChange={(e) => setOverride(e.currentTarget.value)}
         />
-        <Button type="submit" variant="default" disabled={override === settings.proxy_override}>
-          Adressen speichern
+        <Button type="submit" disabled={override === settings.proxy_override}>
+          {s.save}
         </Button>
       </form>
       {updater && (
@@ -255,145 +424,65 @@ function Advanced() {
           className={classes.field}
           onSubmit={(e) => {
             e.preventDefault();
-            void run(
-              async () => setUpdater(await desktopApi.setUpdaterConfig(updater)),
-              "Update-Quelle gespeichert"
-            );
+            void run(async () => setUpdater(await desktopApi.setUpdaterConfig(updater)), s.saved);
           }}
         >
-          <Stack gap={10}>
+          <div className={classes.pair}>
             <Select
-              label="Updates laden von"
+              label={s.source}
               value={updater.source_kind}
               allowDeselect={false}
               data={[
-                { value: "github_release", label: "Internet" },
-                { value: "local_dir", label: "Ordner oder Netzlaufwerk" },
+                { value: "github_release", label: s.internet },
+                { value: "local_dir", label: s.folder },
               ]}
               onChange={(v) => v && setUpdater({ ...updater, source_kind: v as UpdaterConfig["source_kind"] })}
             />
             <TextInput
-              label={local ? "Pfad zum Ordner" : "Adresse"}
+              label={local ? s.folderPath : t.rules.address}
               value={local ? updater.local_dir : updater.remote_url}
-              onChange={(e) =>
-                setUpdater({ ...updater, [local ? "local_dir" : "remote_url"]: e.currentTarget.value })
-              }
+              onChange={(e) => setUpdater({ ...updater, [local ? "local_dir" : "remote_url"]: e.currentTarget.value })}
             />
-          </Stack>
-          <Button type="submit" variant="default">
-            Quelle speichern
-          </Button>
+          </div>
+          <Button type="submit">{s.save}</Button>
         </form>
       )}
-    </Rows>
+    </div>
   );
 }
 
 export function SettingsView() {
-  const { config, autostart, run, saveSettings } = useNetShield();
-  const { colorScheme, setColorScheme } = useMantineColorScheme();
-  const [resetting, setResetting] = useState(false);
+  const { t } = useI18n();
+  const s = t.settings;
 
   return (
     <>
-      <PageHead title="Einstellungen">Änderungen gelten sofort.</PageHead>
-
-      <Section title="Allgemein">
-        <Rows>
-          <Row title="Mit Windows starten" hint="NetShieldWin startet nach der Anmeldung unauffällig neben der Uhr.">
-            <Switch
-              checked={autostart}
-              aria-label="Mit Windows starten"
-              onChange={(e) => {
-                const enabled = e.currentTarget.checked;
-                void run(() => desktopApi.setAutostartEnabled(enabled));
-              }}
-            />
-          </Row>
-          <Row title="Aussehen">
-            <SegmentedControl
-              value={colorScheme}
-              onChange={(v) => setColorScheme(v as MantineColorScheme)}
-              aria-label="Aussehen"
-              data={[
-                { value: "dark", label: "Dunkel" },
-                { value: "light", label: "Hell" },
-                { value: "auto", label: "Wie Windows" },
-              ]}
-            />
-          </Row>
-        </Rows>
-      </Section>
-
-      <Section title="Schutz">
-        <Rows>
-          <Certificate />
-          <Toggle
-            name="https_inspection_enabled"
-            title="Verschlüsselte Webseiten filtern"
-            hint="Nötig für fast alle Webseiten. Banken und Programme aus dem Katalog sind immer ausgenommen."
-          />
-          <Toggle
-            name="browser_only_inspection"
-            title="Nur Browser genau prüfen"
-            hint="Empfohlen. Bei anderen Programmen wird nur die Adresse geprüft, damit Spiele und Chats störungsfrei laufen."
-            disabled={!config.settings.https_inspection_enabled}
-          />
-          <Toggle
-            name="cosmetic_filtering_enabled"
-            title="Leere Werbeflächen ausblenden"
-            hint="Entfernt die Lücken, die nach dem Abfangen übrig bleiben."
-          />
-          <Row title="Filterlisten aktualisieren">
-            <Select
-              w={180}
-              value={String(config.settings.list_update_interval_hours)}
-              allowDeselect={false}
-              aria-label="Filterlisten aktualisieren"
-              data={[
-                { value: "6", label: "Alle 6 Stunden" },
-                { value: "12", label: "Alle 12 Stunden" },
-                { value: "24", label: "Täglich" },
-                { value: "48", label: "Alle 2 Tage" },
-              ]}
-              onChange={(v) => v && saveSettings({ list_update_interval_hours: Number(v) })}
-            />
-          </Row>
-        </Rows>
-      </Section>
-
-      <div id="browser" className={classes.anchor}>
-        <Section title="Browser-Erweiterung">
-          <Browser />
-        </Section>
+      <PageHead title={t.nav.settings}>{s.intro}</PageHead>
+      <div className={ui.columns}>
+        <div>
+          <General />
+          <Section title={s.help}>
+            <Trouble />
+            <Repair />
+          </Section>
+        </div>
+        <div>
+          <Section title={s.protection}>
+            <Certificate />
+            <Toggle name="https_inspection_enabled" title={s.https} hint={s.httpsHint} />
+            <Toggle name="cosmetic_filtering_enabled" title={s.cosmetic} hint={s.cosmeticHint} />
+          </Section>
+          <Section title={s.app}>
+            <Extension />
+            <Updates />
+          </Section>
+        </div>
       </div>
-
-      <Section title="Hilfe">
-        <Rows>
-          <Updates />
-          <Row
-            title="Kein Internet mehr?"
-            hint="Schaltet den Schutz aus und entfernt NetShieldWin aus den Windows-Netzwerkeinstellungen. Deine Regeln bleiben erhalten."
-          >
-            <Button
-              color="coral"
-              variant="light"
-              loading={resetting}
-              onClick={async () => {
-                setResetting(true);
-                await run(desktopApi.resetSystemProxy, "Verbindung zurückgesetzt, der Schutz ist aus");
-                setResetting(false);
-              }}
-            >
-              Verbindung reparieren
-            </Button>
-          </Row>
-        </Rows>
-      </Section>
-
-      <Section title="Erweitert">
-        <Advanced />
-      </Section>
+      <Card className={classes.advanced}>
+        <More title={s.advanced} hint={s.advancedHint}>
+          <Advanced />
+        </More>
+      </Card>
     </>
   );
 }

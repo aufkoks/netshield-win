@@ -1,0 +1,110 @@
+{
+  "description": {
+    "message": "Contrôlez NetShieldWin depuis le navigateur : pause, publicité par site et aperçu de ce qui a été bloqué."
+  },
+  "on": {
+    "message": "Tout est propre"
+  },
+  "onHint": {
+    "message": "La protection est activée"
+  },
+  "paused": {
+    "message": "Petite pause"
+  },
+  "pausedHint": {
+    "message": "Tout passe jusqu'à $1"
+  },
+  "off": {
+    "message": "Protection désactivée"
+  },
+  "offHint": {
+    "message": "Les publicités passent en ce moment"
+  },
+  "protection": {
+    "message": "Protection"
+  },
+  "pause": {
+    "message": "Pause de 5 minutes"
+  },
+  "resume": {
+    "message": "Reprendre"
+  },
+  "turnOn": {
+    "message": "Activer la protection"
+  },
+  "blocked": {
+    "message": "blocages sur ce site"
+  },
+  "allowAds": {
+    "message": "Autoriser la publicité ici"
+  },
+  "leave": {
+    "message": "Ne pas toucher à ce site"
+  },
+  "leaveHint": {
+    "message": "Utile s'il se charge mal"
+  },
+  "more": {
+    "message": "Plus"
+  },
+  "blockSite": {
+    "message": "Bloquer ce site"
+  },
+  "cosmetic": {
+    "message": "Masquer les emplacements vides"
+  },
+  "cosmeticOff": {
+    "message": "Désactivé dans l'application"
+  },
+  "autoReload": {
+    "message": "Recharger après une modification"
+  },
+  "recent": {
+    "message": "Récemment sur ce site"
+  },
+  "noRequests": {
+    "message": "Aucune requête. Rechargez la page."
+  },
+  "out_blocked": {
+    "message": "Bloqué"
+  },
+  "out_allowed": {
+    "message": "Autorisé"
+  },
+  "out_bypassed": {
+    "message": "Non touché"
+  },
+  "out_paused_allow": {
+    "message": "Pause"
+  },
+  "out_error": {
+    "message": "Erreur"
+  },
+  "noSite": {
+    "message": "Aucun site web"
+  },
+  "noSiteHint": {
+    "message": "Ouvrez un site web pour le contrôler ici."
+  },
+  "offline": {
+    "message": "NetShieldWin n'est pas lancé"
+  },
+  "offlineHint": {
+    "message": "Démarrez le programme sur votre PC. La connexion revient ensuite toute seule."
+  },
+  "notConnected": {
+    "message": "Pas encore connecté"
+  },
+  "notConnectedHint": {
+    "message": "Ouvrez NetShieldWin, allez dans Paramètres et cliquez sur « Configurer » à côté de « Extension de navigateur »."
+  },
+  "retry": {
+    "message": "Reconnecter"
+  },
+  "failed": {
+    "message": "Cela n'a pas fonctionné. Réessayez."
+  },
+  "loading": {
+    "message": "Chargement"
+  }
+}

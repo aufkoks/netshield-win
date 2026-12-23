@@ -7,11 +7,16 @@ use tauri::menu::MenuItem;
 use tauri::Wry;
 use tracing::{info, warn};
 
+use crate::tray::TrayTexts;
+
 /// Hält Referenzen auf dynamisch aktualisierbare Tray-Menüpunkte.
 pub struct TrayMenuRefs {
     pub status_item: MenuItem<Wry>,
     pub toggle_protection_item: MenuItem<Wry>,
     pub toggle_pause_item: MenuItem<Wry>,
+    pub open_item: MenuItem<Wry>,
+    pub quit_item: MenuItem<Wry>,
+    pub texts: &'static TrayTexts,
 }
 
 /// Zentraler Tauri-App-State für Commands, System-Tray und Shutdown-Koordination.

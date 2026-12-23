@@ -4,33 +4,9 @@ Diese Hinweise beschreiben die empfohlene Bundle-Konfiguration für `apps/deskto
 
 ---
 
-## 1. Empfohlene Tauri v2 Windows-Bundle-Konfiguration
+## 1. Bundle-Konfiguration
 
-In `apps/desktop/src-tauri/tauri.conf.json`:
-
-```json
-{
-  "bundle": {
-    "active": true,
-    "targets": ["nsis", "msi"],
-    "resources": {
-      "../../../scripts/emergency-proxy-reset.ps1": "scripts/emergency-proxy-reset.ps1",
-      "../../../scripts/emergency-proxy-reset.bat": "scripts/emergency-proxy-reset.bat"
-    },
-    "windows": {
-      "webviewInstallMode": {
-        "type": "downloadBootstrapper"
-      },
-      "nsis": {
-        "installMode": "currentUser",
-        "languages": ["German", "English"],
-        "displayLanguageSelector": false,
-        "installerHooks": "../../../packaging/nsis/hooks.nsh"
-      }
-    }
-  }
-}
-```
+`apps/desktop/src-tauri/tauri.conf.json` enthält die NSIS-Hooks, die Erweiterung (`chrome-extension/`) und die Notfall-Skripte (`scripts/`). `build-release.ps1` ergänzt per `--config` die frisch gebaute `netshield-native-host.exe` und, falls vorhanden, `packaging/netshieldwin-firefox.xpi`. **Installer für Kunden deshalb immer mit `build-release.ps1` bauen**, sonst kann sich die Browser-Erweiterung nicht verbinden.
 
 ### Wichtige Entscheidungen
 
@@ -38,7 +14,7 @@ In `apps/desktop/src-tauri/tauri.conf.json`:
    - Die Installation und der tägliche Betrieb von NetShieldWin benötigen **keine** Administratorrechte.
    - Nur das einmalige Hinterlegen/Entfernen des öffentlichen Root-CA-Zertifikats in `LocalMachine\ROOT` löst on-demand einen UAC-Prompt aus.
 2. **NSIS-Hooks (`packaging/nsis/hooks.nsh`):**
-   - `NSIS_HOOK_PREUNINSTALL` führt zuerst das mitgelieferte `emergency-proxy-reset.ps1` aus (inkl. Fallback per direktem `HKCU`-Reset + WinINet-Refresh), bereinigt HKCU-Native-Messaging-Registrierungen (Chrome/Edge/Brave) und fragt interaktiv nach der Entfernung der Root-CA aus `LocalMachine\ROOT`.
+   - `NSIS_HOOK_PREUNINSTALL` führt zuerst das mitgelieferte `emergency-proxy-reset.ps1` aus (inkl. Fallback per direktem `HKCU`-Reset + WinINet-Refresh), bereinigt HKCU-Native-Messaging-Registrierungen (alle Browser) und fragt interaktiv nach der Entfernung der Root-CA aus `LocalMachine\ROOT`.
    - `NSIS_HOOK_POSTUNINSTALL` fragt interaktiv, ob `%LOCALAPPDATA%\NetShieldWin` (Konfiguration, Filterlisten-Cache und DPAPI-geschützter CA-Key) gelöscht werden soll.
    - Im Silent-Modus (`/S`) werden interaktive Dialoge übersprungen; der Proxy-Reset läuft jedoch **immer** automatisch.
 3. **Next.js Static Export (`apps/desktop/ui/out`):**

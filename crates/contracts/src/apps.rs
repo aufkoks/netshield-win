@@ -1,6 +1,5 @@
 //! App-Katalog: Programme, die NetShieldWin ab Werk in Ruhe lässt (Spiele, Launcher, Chats,
-//! Banking …). Einzige Quelle ist `data/app_profiles.json`; `config.json` speichert nur, welche
-//! Profile ausgeschaltet wurden.
+//! Banking …). Einzige Quelle ist `data/app_profiles.json`; die Freigabe ist fest eingebaut.
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -39,38 +38,12 @@ pub struct AppCatalog {
     pub profiles: Vec<AppProfile>,
 }
 
-/// Profil inklusive Schalterstellung (DTO für das Dashboard).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AppProfileState {
-    #[serde(flatten)]
-    pub profile: AppProfile,
-    pub enabled: bool,
-}
-
 pub fn app_catalog() -> &'static AppCatalog {
     static CATALOG: OnceLock<AppCatalog> = OnceLock::new();
     CATALOG.get_or_init(|| {
         serde_json::from_str(include_str!("../data/app_profiles.json"))
             .expect("eingebetteter App-Katalog muss gültiges JSON sein")
     })
-}
-
-pub fn app_profile_states(config: &AppConfig) -> Vec<AppProfileState> {
-    app_catalog()
-        .profiles
-        .iter()
-        .map(|profile| AppProfileState {
-            profile: profile.clone(),
-            enabled: !config.disabled_app_profiles.contains(&profile.id),
-        })
-        .collect()
-}
-
-fn enabled_profiles(config: &AppConfig) -> impl Iterator<Item = &'static AppProfile> + '_ {
-    app_catalog()
-        .profiles
-        .iter()
-        .filter(|p| !config.disabled_app_profiles.contains(&p.id))
 }
 
 /// Vergleichsschlüssel: `*.Example.com.` und `example.com` meinen dieselbe Ausnahme.
@@ -87,7 +60,7 @@ pub fn is_catalog_domain(pattern: &str) -> bool {
         .any(|p| p.domains.contains(&key))
 }
 
-/// Alle wirksamen Ausnahmen: aktive App-Profile plus eigene Einträge aus der Konfiguration.
+/// Alle wirksamen Ausnahmen: App-Katalog plus eigene Einträge aus der Konfiguration.
 /// Ein eigener Eintrag ersetzt den Katalog-Eintrag mit derselben Domain; so schaltet
 /// `enabled: false` eine einzelne Standard-Ausnahme gezielt ab.
 pub fn effective_bypass_entries(config: &AppConfig) -> Vec<BypassEntry> {
@@ -97,7 +70,7 @@ pub fn effective_bypass_entries(config: &AppConfig) -> Vec<BypassEntry> {
         .map(|e| bypass_key(&e.pattern))
         .collect();
     let mut entries = config.bypass_entries.clone();
-    for profile in enabled_profiles(config) {
+    for profile in &app_catalog().profiles {
         let category = app_catalog()
             .categories
             .iter()
@@ -120,15 +93,17 @@ pub fn effective_bypass_entries(config: &AppConfig) -> Vec<BypassEntry> {
     entries
 }
 
-/// `(Dateiname, Profilname)` aller Programme aus aktiven Profilen.
-pub fn exempt_processes(config: &AppConfig) -> Vec<(String, String)> {
-    enabled_profiles(config)
+/// `(Dateiname, Profilname)` aller Programme aus dem Katalog.
+pub fn exempt_processes() -> Vec<(String, String)> {
+    app_catalog()
+        .profiles
+        .iter()
         .flat_map(|p| p.processes.iter().map(|exe| (exe.clone(), p.name.clone())))
         .collect()
 }
 
-/// Baut die Windows-`ProxyOverride`-Liste aus Grundeinträgen, eigenen Einträgen und aktiven
-/// Profilen. `*.x.de` trifft bei WinINet nicht `x.de`, deshalb stehen immer beide Formen drin.
+/// Baut die Windows-`ProxyOverride`-Liste aus Grundeinträgen, eigenen Einträgen und dem
+/// Katalog. `*.x.de` trifft bei WinINet nicht `x.de`, deshalb stehen immer beide Formen drin.
 pub fn effective_proxy_override(config: &AppConfig) -> String {
     let masked: HashSet<String> = config
         .bypass_entries
@@ -157,7 +132,7 @@ pub fn effective_proxy_override(config: &AppConfig) -> String {
         .proxy_override
         .split(';')
         .for_each(&mut push);
-    for domain in enabled_profiles(config).flat_map(|p| &p.direct) {
+    for domain in app_catalog().profiles.iter().flat_map(|p| &p.direct) {
         if !masked.contains(domain) {
             push(domain);
             push(&format!("*.{domain}"));
@@ -236,9 +211,6 @@ mod tests {
             );
         }
         assert!(value.ends_with(";<local>") && value.len() <= MAX_PROXY_OVERRIDE_LEN);
-
-        cfg.disabled_app_profiles.push("tarkov".into());
-        assert!(!effective_proxy_override(&cfg).contains("escapefromtarkov"));
     }
 
     #[test]

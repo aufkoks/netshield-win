@@ -52,7 +52,7 @@ impl ClientPolicy {
     /// Übernimmt App-Profile und Einstellungen; gilt ab der nächsten Verbindung.
     pub fn apply(&self, config: &AppConfig) {
         *self.rules.write().unwrap() = Rules {
-            exempt: exempt_processes(config).into_iter().collect(),
+            exempt: exempt_processes().into_iter().collect(),
             browser_only: config.settings.browser_only_inspection,
         };
     }
@@ -236,12 +236,6 @@ mod tests {
                 "{exe}"
             );
         }
-
-        cfg.disabled_app_profiles.push("tarkov".into());
-        assert_eq!(
-            class(Some("escapefromtarkov.exe"), &cfg),
-            ClientClass::Other
-        );
 
         cfg.settings.browser_only_inspection = false;
         assert_eq!(class(Some("irgendwas.exe"), &cfg), ClientClass::Browser);

@@ -1,0 +1,33 @@
+.card,
+.glass {
+  position: relative;
+  border-radius: 30px;
+  background: var(--ns-glass);
+  box-shadow: var(--ns-shadow);
+}
+
+.glass {
+  background: var(--ns-dock);
+  backdrop-filter: blur(7px);
+}
+
+/* Lichtkante: Verlauf, von dem nur der schmale Rand übrig bleibt. */
+.card::before,
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.4px;
+  border-radius: inherit;
+  background: var(--ns-rim);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}

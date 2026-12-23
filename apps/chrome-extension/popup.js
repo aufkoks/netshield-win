@@ -1,479 +1,172 @@
 'use strict';
 
-const PAUSE_DURATION_SECS = 300;
-const POPUP_REFRESH_MS = 3000;
+const PAUSE_SECS = 300;
+const REFRESH_MS = 3000;
 
-const els = {
-  connectionPill: document.getElementById('connectionPill'),
-  connectionLabel: document.getElementById('connectionLabel'),
-  refreshBtn: document.getElementById('refreshBtn'),
-  errorBanner: document.getElementById('errorBanner'),
-  offlineCard: document.getElementById('offlineCard'),
-  offlineMessage: document.getElementById('offlineMessage'),
-  reconnectBtn: document.getElementById('reconnectBtn'),
-  globalCard: document.getElementById('globalCard'),
-  modeSubtitle: document.getElementById('modeSubtitle'),
-  globalBlockedBadge: document.getElementById('globalBlockedBadge'),
-  toggleProtectionBtn: document.getElementById('toggleProtectionBtn'),
-  pauseResumeBtn: document.getElementById('pauseResumeBtn'),
-  domainCard: document.getElementById('domainCard'),
-  activeDomain: document.getElementById('activeDomain'),
-  reloadTabBtn: document.getElementById('reloadTabBtn'),
-  noDomainNotice: document.getElementById('noDomainNotice'),
-  domainControls: document.getElementById('domainControls'),
-  statBlocked: document.getElementById('statBlocked'),
-  statAllowed: document.getElementById('statAllowed'),
-  statBypassed: document.getElementById('statBypassed'),
-  toggleAllowAds: document.getElementById('toggleAllowAds'),
-  toggleHttpsBypass: document.getElementById('toggleHttpsBypass'),
-  toggleBlockDomain: document.getElementById('toggleBlockDomain'),
-  toggleCosmetic: document.getElementById('toggleCosmetic'),
-  cosmeticHint: document.getElementById('cosmeticHint'),
-  autoReloadCheckbox: document.getElementById('autoReloadCheckbox'),
-  logCard: document.getElementById('logCard'),
-  eventCountBadge: document.getElementById('eventCountBadge'),
-  eventList: document.getElementById('eventList'),
-  footerProxy: document.getElementById('footerProxy'),
-  footerRules: document.getElementById('footerRules'),
-};
+const $ = (id) => document.getElementById(id);
+const t = (key, value) => chrome.i18n.getMessage(key, value);
+const language = chrome.i18n.getUILanguage();
 
-let currentSnapshot = null;
+let snapshot = null;
 let busy = false;
-let refreshInterval = null;
 
-function sendBgMessage(message) {
-  return new Promise((resolve) => {
-    chrome.runtime.sendMessage(message, (response) => {
-      if (chrome.runtime.lastError) {
-        resolve({ ok: false, error: chrome.runtime.lastError.message });
-        return;
-      }
-      resolve(response || { ok: false, error: 'Keine Antwort vom Hintergrunddienst' });
-    });
-  });
-}
-
-function showError(message) {
-  if (!message) {
-    els.errorBanner.classList.add('hidden');
-    els.errorBanner.textContent = '';
-    return;
+function translatePage() {
+  document.documentElement.lang = language;
+  for (const el of document.querySelectorAll('[data-i18n]')) {
+    el.textContent = t(el.dataset.i18n);
   }
-  els.errorBanner.textContent = message;
-  els.errorBanner.classList.remove('hidden');
-}
-
-function formatNumber(n) {
-  return new Intl.NumberFormat('de-DE').format(Number(n) || 0);
-}
-
-function formatTime(isoString) {
-  if (!isoString) {
-    return '';
-  }
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-  return date.toLocaleTimeString('de-DE', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-}
-
-function formatShortTime(isoString) {
-  if (!isoString) {
-    return '';
-  }
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-  return date.toLocaleTimeString('de-DE', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function dispositionLabel(disposition) {
-  switch (disposition) {
-    case 'blocked':
-      return 'Block';
-    case 'allowed':
-      return 'OK';
-    case 'bypassed':
-      return 'Bypass';
-    case 'paused_allow':
-      return 'Pause';
-    case 'error':
-      return 'Fehler';
-    default:
-      return String(disposition || '?');
+  for (const el of document.querySelectorAll('[data-i18n-label]')) {
+    el.setAttribute('aria-label', t(el.dataset.i18nLabel));
   }
 }
 
-function compactEventUrl(ev) {
-  if (!ev) {
-    return '';
-  }
-  const raw = ev.url || ev.host || '';
+async function send(message) {
   try {
-    const parsed = new URL(raw);
-    const path = `${parsed.pathname}${parsed.search}`;
-    return path === '/' ? parsed.host : `${parsed.host}${path}`;
+    return (await chrome.runtime.sendMessage(message)) ?? { ok: false };
   } catch {
-    return raw;
+    // Der Hintergrunddienst startet gerade neu.
+    return { ok: false };
+  }
+}
+
+function showError(visible, detail) {
+  $('error').hidden = !visible;
+  $('error').textContent = visible ? t('failed') : '';
+  $('error').title = detail ?? '';
+}
+
+function eventTarget(ev) {
+  try {
+    const url = new URL(ev.url);
+    return url.pathname === '/' ? url.host : url.host + url.pathname;
+  } catch {
+    return ev.host;
   }
 }
 
 function renderEvents(events) {
-  els.eventList.replaceChildren();
-  const list = Array.isArray(events) ? events : [];
-  els.eventCountBadge.textContent = String(list.length);
-
-  if (list.length === 0) {
-    const empty = document.createElement('div');
-    empty.className = 'empty-notice';
-    empty.textContent =
-      currentSnapshot && currentSnapshot.domain
-        ? 'Noch keine Anfragen für diese Domain.'
-        : 'Keine aktive Domain für das Mini-Log.';
-    els.eventList.appendChild(empty);
-    return;
-  }
-
-  for (const ev of list.slice(0, 8)) {
-    const row = document.createElement('div');
-    row.className = 'event-row';
-    const tooltipParts = [ev.url || ev.host || ''];
-    if (ev.matched_rule) {
-      tooltipParts.push(`Regel: ${ev.matched_rule}`);
-    }
-    if (ev.list_id) {
-      tooltipParts.push(`Liste: ${ev.list_id}`);
-    }
-    row.title = tooltipParts.join(' — ');
-
-    const tag = document.createElement('span');
-    tag.className = `disp-tag disp-tag--${ev.disposition || 'error'}`;
-    tag.textContent = dispositionLabel(ev.disposition);
-
-    const target = document.createElement('span');
-    target.className = 'event-target mono';
-    target.textContent = compactEventUrl(ev);
-
-    const meta = document.createElement('span');
-    meta.className = 'event-meta';
-    if (ev.cosmetic_applied) {
-      const cssPill = document.createElement('span');
-      cssPill.className = 'css-pill';
-      cssPill.textContent = 'CSS';
-      meta.appendChild(cssPill);
-    }
-    const ts = document.createElement('span');
-    ts.textContent = formatTime(ev.timestamp);
-    meta.appendChild(ts);
-
-    row.appendChild(tag);
-    row.appendChild(target);
-    row.appendChild(meta);
-    els.eventList.appendChild(row);
-  }
+  $('noEvents').hidden = events.length > 0;
+  $('events').replaceChildren(
+    ...events.map((ev) => {
+      const row = document.createElement('li');
+      const target = document.createElement('span');
+      target.textContent = eventTarget(ev);
+      target.title = ev.url;
+      const outcome = document.createElement('span');
+      outcome.textContent = t(`out_${ev.disposition}`);
+      outcome.dataset.outcome = ev.disposition;
+      row.append(target, outcome);
+      return row;
+    })
+  );
 }
 
-function renderSnapshot(snapshot) {
-  currentSnapshot = snapshot;
-  if (!snapshot) {
+function render() {
+  const { status, domain, domainStats: stats } = snapshot;
+  const connected = snapshot.connected && status;
+  document.querySelector('main').hidden = false;
+  $('offline').hidden = Boolean(connected);
+  $('protection').hidden = !connected;
+  $('site').hidden = !connected || !domain;
+  $('noSite').hidden = !connected || Boolean(domain);
+
+  if (!connected) {
+    const kind = snapshot.hostInstalled ? 'offline' : 'notConnected';
+    $('offlineTitle').textContent = t(kind);
+    $('offlineHint').textContent = t(`${kind}Hint`);
     return;
   }
 
-  els.autoReloadCheckbox.checked = Boolean(snapshot.autoReload);
+  const { state, until } = status.mode;
+  const time = until && new Date(until).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' });
+  const [title, hint, action] = {
+    running: [t('on'), t('onHint'), t('pause')],
+    paused: [t('paused'), t('pausedHint', time), t('resume')],
+    stopped: [t('off'), t('offHint'), t('turnOn')],
+  }[state];
+  $('modeTitle').textContent = title;
+  $('modeHint').textContent = hint;
+  $('action').textContent = action;
+  $('action').classList.toggle('solid', state !== 'running');
+  $('power').checked = state !== 'stopped';
 
-  const isConnected = Boolean(snapshot.connected && snapshot.status);
-  const status = snapshot.status;
-  const modeState = status && status.mode ? status.mode.state : 'stopped';
-
-  // Connection pill
-  els.connectionPill.classList.remove(
-    'status-pill--online',
-    'status-pill--paused',
-    'status-pill--offline'
-  );
-  if (!isConnected) {
-    els.connectionPill.classList.add('status-pill--offline');
-    els.connectionLabel.textContent = 'App nicht gestartet';
-  } else if (modeState === 'paused') {
-    els.connectionPill.classList.add('status-pill--paused');
-    els.connectionLabel.textContent = 'Pausiert';
-  } else {
-    els.connectionPill.classList.add('status-pill--online');
-    els.connectionLabel.textContent = 'Verbunden';
-  }
-
-  // Offline Card visibility
-  if (!isConnected) {
-    els.offlineCard.classList.remove('hidden');
-    els.offlineMessage.textContent =
-      snapshot.hostInstalled === false
-        ? 'Der Native Messaging Host (com.netshield.win) ist noch nicht registriert. Bitte führe register-native-host.ps1 aus und lade danach neu.'
-        : 'NetShieldWin ist aktuell nicht gestartet. Starte die Desktop-App oder den CLI-Runner und klicke auf „Erneut verbinden“.';
-    els.globalCard.classList.add('hidden');
-    els.domainCard.classList.add('hidden');
-    els.logCard.classList.add('hidden');
-    els.footerProxy.textContent = 'Offline';
-    els.footerRules.textContent = 'Pipe nicht erreichbar';
-    return;
-  }
-
-  els.offlineCard.classList.add('hidden');
-  els.globalCard.classList.remove('hidden');
-  els.domainCard.classList.remove('hidden');
-  els.logCard.classList.remove('hidden');
-
-  // Global protection card
-  const totalBlocked = status.proxy_stats ? status.proxy_stats.blocked_requests : 0;
-  els.globalBlockedBadge.textContent = `${formatNumber(totalBlocked)} blockiert`;
-
-  els.toggleProtectionBtn.disabled = busy;
-  els.pauseResumeBtn.disabled = busy;
-
-  els.toggleProtectionBtn.classList.remove('btn--primary', 'btn--success', 'btn--secondary');
-  els.pauseResumeBtn.classList.remove('btn--secondary', 'btn--warning');
-
-  if (modeState === 'running') {
-    els.modeSubtitle.textContent = status.system_proxy_active
-      ? 'Schutz aktiv · Systemproxy EIN'
-      : 'Schutz aktiv · Proxy lokal aktiv';
-    els.toggleProtectionBtn.textContent = 'Schutz Aus';
-    els.toggleProtectionBtn.classList.add('btn--secondary');
-    els.pauseResumeBtn.textContent = '5 Min pausieren';
-    els.pauseResumeBtn.classList.add('btn--secondary');
-    els.pauseResumeBtn.disabled = busy;
-  } else if (modeState === 'paused') {
-    const untilText = status.mode.until ? ` bis ${formatShortTime(status.mode.until)}` : '';
-    els.modeSubtitle.textContent = `Schutz pausiert${untilText}`;
-    els.toggleProtectionBtn.textContent = 'Schutz Aus';
-    els.toggleProtectionBtn.classList.add('btn--secondary');
-    els.pauseResumeBtn.textContent = 'Fortsetzen';
-    els.pauseResumeBtn.classList.add('btn--warning');
-    els.pauseResumeBtn.disabled = busy;
-  } else {
-    els.modeSubtitle.textContent = 'Schutz deaktiviert';
-    els.toggleProtectionBtn.textContent = 'Schutz Ein';
-    els.toggleProtectionBtn.classList.add('btn--primary');
-    els.pauseResumeBtn.textContent = '5 Min pausieren';
-    els.pauseResumeBtn.classList.add('btn--secondary');
-    els.pauseResumeBtn.disabled = true;
-  }
-
-  // Active tab domain card
-  const domain = snapshot.domain;
-  const stats = snapshot.domainStats;
-  if (!domain) {
-    els.activeDomain.textContent = 'Keine Webseite';
-    els.reloadTabBtn.disabled = true;
-    els.noDomainNotice.classList.remove('hidden');
-    els.domainControls.classList.add('hidden');
-  } else {
-    els.activeDomain.textContent = domain;
-    els.activeDomain.title = domain;
-    els.reloadTabBtn.disabled = busy;
-    els.noDomainNotice.classList.add('hidden');
-    els.domainControls.classList.remove('hidden');
-
-    els.statBlocked.textContent = formatNumber(stats ? stats.blocked_requests : 0);
-    els.statAllowed.textContent = formatNumber(stats ? stats.allowed_requests : 0);
-    els.statBypassed.textContent = formatNumber(stats ? stats.bypassed_connections : 0);
-
-    const isWhitelisted = Boolean(stats && stats.is_whitelisted);
-    const isBypassed = Boolean(stats && stats.is_bypassed);
-    const isBlockedByUser = Boolean(stats && stats.is_blocked_by_user);
-    const cosmeticDisabled = Boolean(stats && stats.cosmetic_disabled);
-
-    els.toggleAllowAds.checked = isWhitelisted;
-    els.toggleHttpsBypass.checked = isBypassed;
-    els.toggleBlockDomain.checked = isBlockedByUser;
-    els.toggleCosmetic.checked = !cosmeticDisabled;
-
-    els.toggleAllowAds.disabled = busy;
-    els.toggleHttpsBypass.disabled = busy;
-    els.toggleBlockDomain.disabled = busy;
-    els.toggleCosmetic.disabled = busy || !status.cosmetic_filtering_enabled;
-
-    if (!status.cosmetic_filtering_enabled) {
-      els.cosmeticHint.textContent = 'Global in NetShieldWin deaktiviert';
-    } else if (isBypassed) {
-      els.cosmeticHint.textContent = 'Bei aktivem HTTPS-Bypass automatisch inaktiv';
-    } else {
-      els.cosmeticHint.textContent = 'Werbe-Elemente per CSS ausblenden';
-    }
-  }
-
-  // Mini-log
+  $('domain').textContent = domain ?? '';
+  $('blocked').textContent = (stats?.blocked_requests ?? 0).toLocaleString(language);
+  $('allowAds').checked = Boolean(stats?.is_whitelisted);
+  $('leave').checked = Boolean(stats?.is_bypassed);
+  $('blockSite').checked = Boolean(stats?.is_blocked_by_user);
+  $('cosmetic').checked = status.cosmetic_filtering_enabled && !stats?.cosmetic_disabled;
+  $('cosmeticHint').hidden = status.cosmetic_filtering_enabled;
+  $('autoReload').checked = snapshot.autoReload;
   renderEvents(snapshot.events);
 
-  // Footer
-  const port = status.bind_addr;
-  els.footerProxy.textContent = port ? `127.0.0.1:${port}` : 'Proxy inaktiv';
-  const activeRules = status.filter_stats ? status.filter_stats.active_rules : 0;
-  const activeLists = status.filter_stats ? status.filter_stats.active_lists : 0;
-  els.footerRules.textContent = `${formatNumber(activeRules)} Regeln · ${activeLists} Listen`;
+  for (const el of document.querySelectorAll('main button, main input')) {
+    el.disabled = busy;
+  }
+  $('cosmetic').disabled = busy || !status.cosmetic_filtering_enabled;
 }
 
-async function loadSnapshot() {
-  const resp = await sendBgMessage({ type: 'GET_SNAPSHOT' });
-  if (resp && resp.snapshot) {
-    renderSnapshot(resp.snapshot);
+async function load() {
+  const response = await send({ type: 'GET_SNAPSHOT' });
+  // Eine Antwort von vor dem Klick würde den Schalter kurz zurückspringen lassen.
+  if (response.snapshot && !busy) {
+    snapshot = response.snapshot;
+    render();
   }
 }
 
-async function runCommand(command, options = {}) {
+async function run(command, reload = false) {
   if (busy) {
     return;
   }
   busy = true;
-  showError('');
-  if (currentSnapshot) {
-    renderSnapshot(currentSnapshot);
+  showError(false);
+  render();
+  const response = await send({ type: 'COMMAND', command });
+  busy = false;
+  if (response.snapshot) {
+    snapshot = response.snapshot;
   }
-
-  try {
-    const resp = await sendBgMessage({ type: 'COMMAND', command });
-    if (resp && resp.snapshot) {
-      renderSnapshot(resp.snapshot);
-    }
-    if (!resp || !resp.ok) {
-      showError((resp && resp.error) || 'Befehl konnte nicht ausgeführt werden.');
-      return;
-    }
-    if (options.reloadIfEnabled && currentSnapshot && currentSnapshot.autoReload && currentSnapshot.tabId !== null) {
-      await sendBgMessage({ type: 'RELOAD_ACTIVE_TAB', tabId: currentSnapshot.tabId });
-    }
-  } finally {
-    busy = false;
-    if (currentSnapshot) {
-      renderSnapshot(currentSnapshot);
-    }
+  render();
+  if (!response.ok) {
+    showError(snapshot.connected, response.error);
+  } else if (reload && snapshot.autoReload && snapshot.tabId !== null) {
+    await send({ type: 'RELOAD_ACTIVE_TAB', tabId: snapshot.tabId });
   }
 }
 
-els.refreshBtn.addEventListener('click', async () => {
-  showError('');
-  await loadSnapshot();
+/** Schalter, der für die geöffnete Seite eine Regel setzt oder entfernt. */
+function siteSwitch(id, command) {
+  $(id).addEventListener('change', (e) => run({ domain: snapshot.domain, ...command(e.target.checked) }, true));
+}
+
+translatePage();
+
+$('power').addEventListener('change', (e) =>
+  run({ type: e.target.checked ? 'start_protection' : 'stop_protection' })
+);
+$('action').addEventListener('click', () => {
+  const commands = {
+    running: { type: 'pause', duration_secs: PAUSE_SECS },
+    paused: { type: 'resume' },
+    stopped: { type: 'start_protection' },
+  };
+  run(commands[snapshot.status.mode.state]);
+});
+siteSwitch('allowAds', (on) => ({ type: on ? 'quick_allow_domain' : 'remove_domain_rules' }));
+siteSwitch('blockSite', (on) => ({ type: on ? 'quick_block_domain' : 'remove_domain_rules' }));
+siteSwitch('leave', (on) => ({ type: on ? 'add_bypass_domain' : 'remove_bypass_domain' }));
+siteSwitch('cosmetic', (on) => ({ type: 'set_domain_cosmetic_disabled', disabled: !on }));
+$('autoReload').addEventListener('change', (e) => {
+  snapshot.autoReload = e.target.checked;
+  send({ type: 'SET_AUTO_RELOAD', enabled: e.target.checked });
+});
+$('retry').addEventListener('click', async () => {
+  $('retry').disabled = true;
+  await send({ type: 'RECONNECT' });
+  await load();
+  $('retry').disabled = false;
 });
 
-els.reconnectBtn.addEventListener('click', async () => {
-  if (busy) {
-    return;
-  }
-  busy = true;
-  els.reconnectBtn.disabled = true;
-  showError('');
-  try {
-    const resp = await sendBgMessage({ type: 'RECONNECT' });
-    if (resp && resp.snapshot) {
-      renderSnapshot(resp.snapshot);
-    }
-  } finally {
-    busy = false;
-    els.reconnectBtn.disabled = false;
-  }
-});
-
-els.toggleProtectionBtn.addEventListener('click', async () => {
-  if (!currentSnapshot || !currentSnapshot.status) {
-    return;
-  }
-  const state = currentSnapshot.status.mode ? currentSnapshot.status.mode.state : 'stopped';
-  const command =
-    state === 'stopped' ? { type: 'start_protection' } : { type: 'stop_protection' };
-  await runCommand(command);
-});
-
-els.pauseResumeBtn.addEventListener('click', async () => {
-  if (!currentSnapshot || !currentSnapshot.status) {
-    return;
-  }
-  const state = currentSnapshot.status.mode ? currentSnapshot.status.mode.state : 'stopped';
-  const command =
-    state === 'paused'
-      ? { type: 'resume' }
-      : { type: 'pause', duration_secs: PAUSE_DURATION_SECS };
-  await runCommand(command);
-});
-
-els.toggleAllowAds.addEventListener('change', async () => {
-  if (!currentSnapshot || !currentSnapshot.domain) {
-    return;
-  }
-  const domain = currentSnapshot.domain;
-  const command = els.toggleAllowAds.checked
-    ? { type: 'quick_allow_domain', domain }
-    : { type: 'remove_domain_rules', domain };
-  await runCommand(command, { reloadIfEnabled: true });
-});
-
-els.toggleHttpsBypass.addEventListener('change', async () => {
-  if (!currentSnapshot || !currentSnapshot.domain) {
-    return;
-  }
-  const domain = currentSnapshot.domain;
-  const command = els.toggleHttpsBypass.checked
-    ? { type: 'add_bypass_domain', domain }
-    : { type: 'remove_bypass_domain', domain };
-  await runCommand(command, { reloadIfEnabled: true });
-});
-
-els.toggleBlockDomain.addEventListener('change', async () => {
-  if (!currentSnapshot || !currentSnapshot.domain) {
-    return;
-  }
-  const domain = currentSnapshot.domain;
-  const command = els.toggleBlockDomain.checked
-    ? { type: 'quick_block_domain', domain }
-    : { type: 'remove_domain_rules', domain };
-  await runCommand(command, { reloadIfEnabled: true });
-});
-
-els.toggleCosmetic.addEventListener('change', async () => {
-  if (!currentSnapshot || !currentSnapshot.domain) {
-    return;
-  }
-  const domain = currentSnapshot.domain;
-  const disabled = !els.toggleCosmetic.checked;
-  await runCommand(
-    { type: 'set_domain_cosmetic_disabled', domain, disabled },
-    { reloadIfEnabled: true }
-  );
-});
-
-els.autoReloadCheckbox.addEventListener('change', async () => {
-  const enabled = els.autoReloadCheckbox.checked;
-  await sendBgMessage({ type: 'SET_AUTO_RELOAD', enabled });
-  if (currentSnapshot) {
-    currentSnapshot.autoReload = enabled;
-  }
-});
-
-els.reloadTabBtn.addEventListener('click', async () => {
-  if (!currentSnapshot || currentSnapshot.tabId === null) {
-    return;
-  }
-  await sendBgMessage({ type: 'RELOAD_ACTIVE_TAB', tabId: currentSnapshot.tabId });
-});
-
-window.addEventListener('unload', () => {
-  if (refreshInterval !== null) {
-    clearInterval(refreshInterval);
-    refreshInterval = null;
-  }
-});
-
-loadSnapshot().then(() => {
-  refreshInterval = setInterval(() => {
-    if (!busy) {
-      loadSnapshot().catch(() => {});
-    }
-  }, POPUP_REFRESH_MS);
-});
+load();
+setInterval(load, REFRESH_MS);

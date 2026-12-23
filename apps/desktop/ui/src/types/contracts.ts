@@ -148,17 +148,16 @@ export interface AppConfig {
   filter_lists: FilterListEntry[];
   user_rules: UserRule[];
   bypass_entries: BypassEntry[];
-  disabled_app_profiles: string[];
 }
 
-export interface AppProfileState {
+/** Programm aus dem App-Katalog, fest freigeschaltet. */
+export interface AppProfile {
   id: string;
   name: string;
   category: string;
   domains: string[];
   processes: string[];
   direct: string[];
-  enabled: boolean;
 }
 
 export interface ListUpdateItem {
@@ -175,27 +174,14 @@ export interface ListUpdateReport {
   total_active_rules: number;
 }
 
-export const DEFAULT_CHROME_EXTENSION_ID = "fkhmbdcapnjahcnmigkbljfconapjbeb";
-
-export interface ChromeIntegrationStatus {
-  registered: boolean;
-  registered_browsers: string[];
-  manifest_path: string | null;
-  host_binary_path: string | null;
-  helper_script_path: string | null;
-  extension_dir_path: string | null;
-  extension_id: string | null;
-  default_extension_id: string;
-  message: string;
-}
-
-export interface ChromeInstallLaunchResult {
-  extension_id: string;
-  extension_dir_path: string | null;
-  explorer_opened: boolean;
-  chrome_opened: boolean;
-  status: ChromeIntegrationStatus;
-  message: string;
+/** Auf diesem PC gefundener Browser. */
+export interface BrowserStatus {
+  id: string;
+  name: string;
+  connected: boolean;
+  extensions_page: string;
+  /** Kommt als signiertes Paket, ein Klick im Browser genügt. */
+  one_click: boolean;
 }
 
 export type UpdateSourceKind = "github_release" | "local_dir";

@@ -1,0 +1,110 @@
+{
+  "description": {
+    "message": "NetShieldWin'i tarayıcıdan yönet: korumayı duraklat, sitede reklama izin ver, engellenenleri gör."
+  },
+  "on": {
+    "message": "Her şey temiz"
+  },
+  "onHint": {
+    "message": "Koruma açık"
+  },
+  "paused": {
+    "message": "Kısa mola"
+  },
+  "pausedHint": {
+    "message": "Saat $1 olana kadar her şey geçer"
+  },
+  "off": {
+    "message": "Koruma kapalı"
+  },
+  "offHint": {
+    "message": "Reklamlar şu anda geçiyor"
+  },
+  "protection": {
+    "message": "Koruma"
+  },
+  "pause": {
+    "message": "5 dakika duraklat"
+  },
+  "resume": {
+    "message": "Şimdi sürdür"
+  },
+  "turnOn": {
+    "message": "Korumayı aç"
+  },
+  "blocked": {
+    "message": "kez bu sitede engellendi"
+  },
+  "allowAds": {
+    "message": "Burada reklama izin ver"
+  },
+  "leave": {
+    "message": "Bu siteye dokunma"
+  },
+  "leaveHint": {
+    "message": "Düzgün yüklenmediğinde yardımcı olur"
+  },
+  "more": {
+    "message": "Daha fazla"
+  },
+  "blockSite": {
+    "message": "Bu siteyi engelle"
+  },
+  "cosmetic": {
+    "message": "Boş reklam alanlarını gizle"
+  },
+  "cosmeticOff": {
+    "message": "Uygulamada kapalı"
+  },
+  "autoReload": {
+    "message": "Değişiklikten sonra yenile"
+  },
+  "recent": {
+    "message": "Bu sitede son olanlar"
+  },
+  "noRequests": {
+    "message": "Henüz istek yok. Sayfayı yenile."
+  },
+  "out_blocked": {
+    "message": "Engellendi"
+  },
+  "out_allowed": {
+    "message": "İzin verildi"
+  },
+  "out_bypassed": {
+    "message": "Dokunulmadı"
+  },
+  "out_paused_allow": {
+    "message": "Mola"
+  },
+  "out_error": {
+    "message": "Hata"
+  },
+  "noSite": {
+    "message": "Web sitesi yok"
+  },
+  "noSiteHint": {
+    "message": "Burada yönetmek için bir web sitesi aç."
+  },
+  "offline": {
+    "message": "NetShieldWin çalışmıyor"
+  },
+  "offlineHint": {
+    "message": "Programı bilgisayarında başlat. Bağlantı kendiliğinden geri gelir."
+  },
+  "notConnected": {
+    "message": "Henüz bağlı değil"
+  },
+  "notConnectedHint": {
+    "message": "NetShieldWin'i aç, Ayarlar'a git ve “Tarayıcı uzantısı” yanındaki “Kur”a tıkla."
+  },
+  "retry": {
+    "message": "Yeniden bağlan"
+  },
+  "failed": {
+    "message": "Bu işe yaramadı. Yeniden dene."
+  },
+  "loading": {
+    "message": "Yükleniyor"
+  }
+}

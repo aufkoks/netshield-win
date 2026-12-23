@@ -564,7 +564,8 @@ pub fn spawn_installer_detached(installer_path: &Path) -> Result<(), String> {
             .arg("/i")
             .arg(installer_path)
             .spawn(),
-        "exe" => Command::new(installer_path).spawn(),
+        // Mit `/UPDATE` lässt der Installer Browser-Anmeldung und Zertifikat stehen.
+        "exe" => Command::new(installer_path).arg("/UPDATE").spawn(),
         other => {
             return Err(format!("Nicht unterstütztes Installer-Format: .{other}"));
         }

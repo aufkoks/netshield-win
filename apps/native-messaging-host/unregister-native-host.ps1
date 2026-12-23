@@ -22,8 +22,8 @@ param(
     [string]$ManifestDir = (Join-Path $env:LOCALAPPDATA 'NetShieldWin\native-messaging'),
 
     [Parameter(Mandatory = $false)]
-    [ValidateSet('Chrome', 'Edge', 'Brave')]
-    [string[]]$Browsers = @('Chrome', 'Edge', 'Brave'),
+    [ValidateSet('Chrome', 'Edge', 'Brave', 'Firefox')]
+    [string[]]$Browsers = @('Chrome', 'Edge', 'Brave', 'Firefox'),
 
     [Parameter(Mandatory = $false)]
     [switch]$KeepManifest
@@ -34,11 +34,13 @@ $ErrorActionPreference = 'Stop'
 
 $HostName = 'com.netshield.win'
 $ManifestPath = Join-Path $ManifestDir "$HostName.json"
+$FirefoxManifestPath = Join-Path $ManifestDir "$HostName.firefox.json"
 
 $BrowserRegPaths = @{
-    Chrome = "HKCU:\Software\Google\Chrome\NativeMessagingHosts\$HostName"
-    Edge   = "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\$HostName"
-    Brave  = "HKCU:\Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\$HostName"
+    Chrome  = "HKCU:\Software\Google\Chrome\NativeMessagingHosts\$HostName"
+    Edge    = "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\$HostName"
+    Brave   = "HKCU:\Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\$HostName"
+    Firefox = "HKCU:\Software\Mozilla\NativeMessagingHosts\$HostName"
 }
 
 foreach ($Browser in $Browsers) {
@@ -52,9 +54,11 @@ foreach ($Browser in $Browsers) {
     }
 }
 
-if (-not $KeepManifest -and (Test-Path -LiteralPath $ManifestPath)) {
-    if ($PSCmdlet.ShouldProcess($ManifestPath, 'Remove Native Messaging manifest JSON')) {
-        Remove-Item -LiteralPath $ManifestPath -Force
+foreach ($Path in @($ManifestPath, $FirefoxManifestPath)) {
+    if (-not $KeepManifest -and (Test-Path -LiteralPath $Path)) {
+        if ($PSCmdlet.ShouldProcess($Path, 'Remove Native Messaging manifest JSON')) {
+            Remove-Item -LiteralPath $Path -Force
+        }
     }
 }
 

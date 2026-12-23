@@ -1,99 +1,51 @@
 "use client";
 
 import { useState } from "react";
-import { ActionIcon, Badge, Button, Group, Modal, Stack, Switch, TextInput, Title } from "@mantine/core";
+import { ActionIcon, Button, Modal, Stack, Switch, TextInput, Title } from "@mantine/core";
 import { IconPlus, IconRefresh, IconTrash } from "@tabler/icons-react";
 import { desktopApi } from "@/api/client";
-import { ago, num } from "@/components/format";
 import { useNetShield } from "@/components/NetShieldProvider";
-import { Empty, PageHead, Row, Rows, Section } from "@/components/ui";
+import { More, PageHead, Row, RowButton, Section } from "@/components/ui";
+import ui from "@/components/ui.module.css";
+import { useI18n, type Texts } from "@/i18n";
 import type { FilterListEntry } from "@/types/contracts";
 
-interface ListGroup {
-  title: string;
-  hint: string;
-  lists: Record<string, string>;
-}
-
-/** Gruppiert nach dem, was man loswerden will, nicht nach Herausgeber. */
-const GROUPS: ListGroup[] = [
-  {
-    title: "Werbung",
-    hint: "EasyList und EasyList Germany reichen für die meisten aus.",
-    lists: {
-      easylist: "Der Standard gegen Werbung auf internationalen Seiten.",
-      "easylist-germany": "Werbung auf deutschsprachigen Seiten.",
-      "adguard-base": "Alternative zu EasyList, fängt teils andere Werbung.",
-      "adguard-german": "Ergänzung für deutschsprachige Seiten.",
-      "ublock-filters": "Schließt Lücken, die Seiten gegen Werbeblocker nutzen.",
-      "peter-lowe": "Kleine, sehr verlässliche Liste bekannter Werbeserver.",
-    },
-  },
-  {
-    title: "Tracking",
-    hint: "Verhindert, dass dein Verhalten über mehrere Seiten hinweg verfolgt wird.",
-    lists: {
-      easyprivacy: "Der Standard gegen Tracker und Statistikdienste.",
-      "adguard-tracking": "Alternative zu EasyPrivacy.",
-      "ublock-privacy": "Kleine Ergänzung gegen neue Tracker.",
-    },
-  },
-  {
-    title: "Cookie-Hinweise und Einblendungen",
-    hint: "Blendet Banner aus. Vereinzelt lässt sich eine Seite dadurch nicht mehr bedienen.",
-    lists: {
-      "easylist-cookie": "Entfernt Cookie-Hinweise.",
-      "ublock-annoyances": "Entfernt Cookie-Hinweise und Aufforderungen.",
-      "adguard-annoyances": "Entfernt Cookie-Hinweise, Einblendungen und Chat-Fenster.",
-      "fanboy-annoyance": "Sehr umfangreich, entfernt auch Social-Media-Knöpfe.",
-    },
-  },
-  {
-    title: "Schadsoftware und Betrug",
-    hint: "Sperrt Adressen, über die Viren und gefälschte Seiten verbreitet werden.",
-    lists: {
-      "ublock-badware": "Bekannte Betrugs- und Schadseiten.",
-      "hagezi-tif": "Sehr große Liste aktueller Bedrohungen, braucht mehr Arbeitsspeicher.",
-    },
-  },
-  {
-    title: "Gilt für alle Programme",
-    hint: "Diese Listen sperren ganze Adressen und wirken deshalb auch außerhalb des Browsers.",
-    lists: {
-      "hagezi-light": "Vorsichtig zusammengestellt, macht selten Probleme.",
-      "hagezi-pro": "Guter Mittelweg zwischen Wirkung und Verträglichkeit.",
-      "oisd-big": "Umfangreich, achtet darauf, nichts kaputt zu machen.",
-      "stevenblack-hosts": "Klassische Sperrliste gegen Werbung und Schadsoftware.",
-      "hagezi-ultimate": "Sehr streng. Einzelne Programme und Seiten funktionieren damit nicht mehr.",
-    },
-  },
+/**
+ * Sortiert nach dem, was man loswerden will. Die erste Zahl sagt, wie viele Listen gleich zu sehen
+ * sind; der Rest steckt hinter „Weitere Listen“, außer er ist schon eingeschaltet.
+ */
+const GROUPS: Record<keyof Texts["lists"]["groups"], [number, string[]]> = {
+  ads: [3, ["easylist", "easylist-germany", "ublock-filters", "adguard-base", "adguard-german", "peter-lowe"]],
+  tracking: [1, ["easyprivacy", "adguard-tracking", "ublock-privacy"]],
+  cookies: [1, ["easylist-cookie", "ublock-annoyances", "adguard-annoyances", "fanboy-annoyance"]],
+  malware: [1, ["ublock-badware", "hagezi-tif"]],
+  all: [1, ["hagezi-light", "hagezi-pro", "oisd-big", "stevenblack-hosts", "hagezi-ultimate"]],
+};
+const COLUMNS: (keyof typeof GROUPS)[][] = [
+  ["ads", "tracking"],
+  ["cookies", "malware", "all"],
 ];
-const KNOWN = new Set(GROUPS.flatMap((g) => Object.keys(g.lists)));
+const KNOWN = new Set(Object.values(GROUPS).flatMap(([, ids]) => ids));
 
-function ListRow({ list, about }: { list: FilterListEntry; about?: string }) {
+function ListRow({ list }: { list: FilterListEntry }) {
   const { run } = useNetShield();
+  const { t, num, ago } = useI18n();
   const [busy, setBusy] = useState(false);
-  const facts =
-    list.enabled && list.last_updated
-      ? `${num(list.rule_count)} Regeln, aktualisiert ${ago(list.last_updated)}.`
-      : "";
 
   return (
     <Row
-      title={
-        <Group gap={10}>
-          {list.name}
-          {list.enabled && list.last_error && (
-            <Badge color="honey" variant="light" tt="none">
-              Letzter Abruf fehlgeschlagen
-            </Badge>
-          )}
-        </Group>
-      }
+      title={list.name}
       hint={
         <>
-          {about ?? list.url} {facts}
-          {list.enabled && list.last_error && ` ${list.last_error}`}
+          {t.lists.about[list.id] ?? list.url}
+          {list.enabled && list.last_error ? (
+            <span style={{ display: "block", color: "var(--ns-warn-text)" }}>{t.lists.failed}</span>
+          ) : (
+            list.enabled &&
+            list.last_updated && (
+              <span style={{ display: "block" }}>{t.lists.facts(num(list.rule_count), ago(list.last_updated))}</span>
+            )
+          )}
         </>
       }
     >
@@ -102,16 +54,16 @@ function ListRow({ list, about }: { list: FilterListEntry; about?: string }) {
           variant="subtle"
           color="gray"
           size={44}
-          aria-label={`${list.name} löschen`}
-          onClick={() => run(() => desktopApi.removeCustomList(list.id), `${list.name} gelöscht`)}
+          aria-label={t.lists.remove(list.name)}
+          onClick={() => run(() => desktopApi.removeCustomList(list.id), t.lists.removed(list.name))}
         >
-          <IconTrash size={18} />
+          <IconTrash size={21} />
         </ActionIcon>
       )}
       <Switch
         checked={list.enabled}
         disabled={busy}
-        aria-label={`${list.name} verwenden`}
+        aria-label={t.lists.use(list.name)}
         onChange={async (e) => {
           const enabled = e.currentTarget.checked;
           setBusy(true);
@@ -123,8 +75,36 @@ function ListRow({ list, about }: { list: FilterListEntry; about?: string }) {
   );
 }
 
+function Group({ id }: { id: keyof typeof GROUPS }) {
+  const { config } = useNetShield();
+  const { t } = useI18n();
+  const [count, ids] = GROUPS[id];
+  const lists = ids.flatMap((listId) => config.filter_lists.find((l) => l.id === listId) ?? []);
+  // Beim Öffnen festgelegt, damit eine Zeile beim Umschalten nicht wegspringt.
+  const [front] = useState(() => new Set(lists.filter((l, i) => i < count || l.enabled).map((l) => l.id)));
+  const rest = lists.filter((l) => !front.has(l.id));
+
+  return (
+    <Section title={t.lists.groups[id]}>
+      {lists
+        .filter((l) => front.has(l.id))
+        .map((list) => (
+          <ListRow key={list.id} list={list} />
+        ))}
+      {rest.length > 0 && (
+        <More title={t.lists.more}>
+          {rest.map((list) => (
+            <ListRow key={list.id} list={list} />
+          ))}
+        </More>
+      )}
+    </Section>
+  );
+}
+
 function AddList({ opened, close }: { opened: boolean; close: () => void }) {
   const { run } = useNetShield();
+  const { t } = useI18n();
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [tried, setTried] = useState(false);
@@ -132,7 +112,12 @@ function AddList({ opened, close }: { opened: boolean; close: () => void }) {
   const badUrl = !/^https?:\/\/\S+\.\S+/.test(url.trim());
 
   return (
-    <Modal opened={opened} onClose={close} title={<Title order={2}>Eigene Liste hinzufügen</Title>}>
+    <Modal
+      opened={opened}
+      onClose={close}
+      closeButtonProps={{ "aria-label": t.close }}
+      title={<Title order={2}>{t.lists.add}</Title>}
+    >
       <form
         noValidate
         onSubmit={async (e) => {
@@ -140,7 +125,7 @@ function AddList({ opened, close }: { opened: boolean; close: () => void }) {
           setTried(true);
           if (badUrl || !name.trim()) return;
           setBusy(true);
-          const ok = await run(() => desktopApi.addCustomList(name, url), `${name} hinzugefügt`);
+          const ok = await run(() => desktopApi.addCustomList(name, url), t.lists.added(name));
           setBusy(false);
           if (ok) {
             setName("");
@@ -152,22 +137,22 @@ function AddList({ opened, close }: { opened: boolean; close: () => void }) {
       >
         <Stack>
           <TextInput
-            label="Name"
+            label={t.lists.name}
             value={name}
             onChange={(e) => setName(e.currentTarget.value)}
-            error={tried && !name.trim() && "Gib der Liste einen Namen."}
+            error={tried && !name.trim() && t.lists.nameError}
             data-autofocus
           />
           <TextInput
-            label="Adresse der Liste"
-            description="Link zu einer Textdatei im Adblock- oder Hosts-Format."
+            label={t.lists.url}
+            description={t.lists.urlHint}
             placeholder="https://"
             value={url}
             onChange={(e) => setUrl(e.currentTarget.value)}
-            error={tried && badUrl && "Die Adresse muss mit https:// oder http:// beginnen."}
+            error={tried && badUrl && t.lists.urlError}
           />
-          <Button type="submit" loading={busy}>
-            Liste hinzufügen
+          <Button type="submit" variant="filled" loading={busy}>
+            {t.lists.submit}
           </Button>
         </Stack>
       </form>
@@ -177,59 +162,54 @@ function AddList({ opened, close }: { opened: boolean; close: () => void }) {
 
 export function ListsView() {
   const { config, status, run } = useNetShield();
+  const { t, num } = useI18n();
   const [adding, setAdding] = useState(false);
   const [updating, setUpdating] = useState(false);
-  const byId = new Map(config.filter_lists.map((l) => [l.id, l]));
   const own = config.filter_lists.filter((l) => !KNOWN.has(l.id));
+  const { active_rules: rules, active_lists: lists } = status.filter_stats;
 
   return (
     <>
       <PageHead
-        title="Filterlisten"
+        title={t.nav.lists}
         action={
           <Button
-            leftSection={<IconRefresh size={18} />}
+            leftSection={<IconRefresh size={19} />}
             loading={updating}
             onClick={async () => {
               setUpdating(true);
-              await run(desktopApi.updateFilterLists, "Filterlisten sind aktuell");
+              await run(desktopApi.updateFilterLists, t.lists.updated);
               setUpdating(false);
             }}
           >
-            Jetzt aktualisieren
+            {t.lists.update}
           </Button>
         }
       >
-        Listen legen fest, was abgefangen wird. Gerade gelten {num(status.filter_stats.active_rules)} Regeln
-        aus {num(status.filter_stats.active_lists)} Listen. Neue Regeln kommen automatisch dazu.
+        {t.lists.intro} {t.lists.active(num(rules), num(lists))}
       </PageHead>
-      {GROUPS.map((group) => (
-        <Section key={group.title} title={group.title} hint={group.hint}>
-          <Rows>
-            {Object.entries(group.lists).map(([id, about]) => {
-              const list = byId.get(id);
-              return list && <ListRow key={id} list={list} about={about} />;
-            })}
-          </Rows>
-        </Section>
-      ))}
-      <Section
-        title="Eigene Listen"
-        action={
-          <Button variant="default" leftSection={<IconPlus size={18} />} onClick={() => setAdding(true)}>
-            Liste hinzufügen
-          </Button>
-        }
-      >
-        <Rows>
-          {own.map((list) => (
-            <ListRow key={list.id} list={list} />
-          ))}
-          {!own.length && (
-            <Empty title="Keine eigenen Listen">Hier kannst du jede Liste im Adblock- oder Hosts-Format einbinden.</Empty>
-          )}
-        </Rows>
-      </Section>
+      <div className={ui.columns}>
+        {COLUMNS.map((ids, i) => (
+          <div key={ids[0]}>
+            {ids.map((id) => (
+              <Group key={id} id={id} />
+            ))}
+            {i === 1 && (
+              <Section title={t.lists.own}>
+                {own.map((list) => (
+                  <ListRow key={list.id} list={list} />
+                ))}
+                <RowButton
+                  title={t.lists.add}
+                  hint={t.lists.addHint}
+                  end={<IconPlus size={22} aria-hidden />}
+                  onClick={() => setAdding(true)}
+                />
+              </Section>
+            )}
+          </div>
+        ))}
+      </div>
       <AddList opened={adding} close={() => setAdding(false)} />
     </>
   );

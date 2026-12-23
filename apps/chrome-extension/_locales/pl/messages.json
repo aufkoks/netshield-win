@@ -1,0 +1,110 @@
+{
+  "description": {
+    "message": "Steruj NetShieldWin z przeglądarki: wstrzymaj ochronę, zezwól na reklamy i zobacz, co zablokowano."
+  },
+  "on": {
+    "message": "Wszystko czyste"
+  },
+  "onHint": {
+    "message": "Ochrona jest włączona"
+  },
+  "paused": {
+    "message": "Krótka przerwa"
+  },
+  "pausedHint": {
+    "message": "Do $1 wszystko przechodzi"
+  },
+  "off": {
+    "message": "Ochrona wyłączona"
+  },
+  "offHint": {
+    "message": "Reklamy teraz przechodzą"
+  },
+  "protection": {
+    "message": "Ochrona"
+  },
+  "pause": {
+    "message": "Wstrzymaj na 5 minut"
+  },
+  "resume": {
+    "message": "Wznów teraz"
+  },
+  "turnOn": {
+    "message": "Włącz ochronę"
+  },
+  "blocked": {
+    "message": "zablokowano na tej stronie"
+  },
+  "allowAds": {
+    "message": "Zezwól tu na reklamy"
+  },
+  "leave": {
+    "message": "Nie ruszaj tej strony"
+  },
+  "leaveHint": {
+    "message": "Pomaga, gdy źle się wczytuje"
+  },
+  "more": {
+    "message": "Więcej"
+  },
+  "blockSite": {
+    "message": "Zablokuj tę stronę"
+  },
+  "cosmetic": {
+    "message": "Ukrywaj puste miejsca po reklamach"
+  },
+  "cosmeticOff": {
+    "message": "Wyłączone w aplikacji"
+  },
+  "autoReload": {
+    "message": "Odśwież po zmianach"
+  },
+  "recent": {
+    "message": "Ostatnio na tej stronie"
+  },
+  "noRequests": {
+    "message": "Brak żądań. Odśwież stronę."
+  },
+  "out_blocked": {
+    "message": "Zablokowane"
+  },
+  "out_allowed": {
+    "message": "Przepuszczone"
+  },
+  "out_bypassed": {
+    "message": "Nieruszone"
+  },
+  "out_paused_allow": {
+    "message": "Pauza"
+  },
+  "out_error": {
+    "message": "Błąd"
+  },
+  "noSite": {
+    "message": "Brak strony"
+  },
+  "noSiteHint": {
+    "message": "Otwórz stronę, aby sterować nią tutaj."
+  },
+  "offline": {
+    "message": "NetShieldWin nie działa"
+  },
+  "offlineHint": {
+    "message": "Uruchom program na komputerze. Połączenie wróci samo."
+  },
+  "notConnected": {
+    "message": "Jeszcze nie połączono"
+  },
+  "notConnectedHint": {
+    "message": "Otwórz NetShieldWin, przejdź do Ustawień i kliknij „Skonfiguruj” obok „Rozszerzenie przeglądarki”."
+  },
+  "retry": {
+    "message": "Połącz ponownie"
+  },
+  "failed": {
+    "message": "Nie udało się. Spróbuj ponownie."
+  },
+  "loading": {
+    "message": "Wczytywanie"
+  }
+}

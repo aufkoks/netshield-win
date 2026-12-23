@@ -1,6 +1,6 @@
 # NetShieldWin Native Messaging Host (`apps/native-messaging-host`)
 
-Eigenständiger, leichtgewichtiger Rust-Bridge-Prozess (`netshield-native-host.exe`), der Chrome/Edge/Brave Manifest-V3-Erweiterungen sicher über lokale Windows Named Pipes mit NetShieldWin verbindet.
+Eigenständiger, leichtgewichtiger Rust-Bridge-Prozess (`netshield-native-host.exe`), der die Browser-Erweiterung sicher über lokale Windows Named Pipes mit NetShieldWin verbindet.
 
 ## Funktionsweise
 
@@ -25,7 +25,7 @@ Das Skript verwendet automatisch die feste deterministische NetShieldWin-Extensi
 # Trockenlauf (keine Änderungen an Registry oder Dateien)
 powershell -NoProfile -ExecutionPolicy Bypass -File .\register-native-host.ps1 -WhatIf
 
-# Registrierung für Chrome, Edge und Brave unter HKCU (Standard-ID)
+# Registrierung für Chrome, Edge, Brave und Firefox unter HKCU (Standard-ID)
 powershell -NoProfile -ExecutionPolicy Bypass -File .\register-native-host.ps1
 
 # Optional mit benutzerdefinierter Extension-ID (z. B. Web Store)

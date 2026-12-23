@@ -134,8 +134,6 @@ pub struct AppConfig {
     pub user_rules: Vec<UserRule>,
     /// Nur eigene Ausnahmen. Die Standard-Ausnahmen kommen aus dem App-Katalog (`apps.rs`).
     pub bypass_entries: Vec<BypassEntry>,
-    /// IDs der App-Profile, die ausgeschaltet wurden.
-    pub disabled_app_profiles: Vec<String>,
 }
 
 impl Default for AppConfig {
@@ -146,7 +144,6 @@ impl Default for AppConfig {
             filter_lists: default_filter_lists(),
             user_rules: Vec::new(),
             bypass_entries: Vec::new(),
-            disabled_app_profiles: Vec::new(),
         }
     }
 }

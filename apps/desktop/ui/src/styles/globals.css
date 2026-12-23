@@ -1,57 +1,92 @@
-:root {
-  --ns-caught: #f0605a;
-  --ns-passed: #6f80f2;
-}
-
 /* `html:root` ist bewusst spezifischer als die später eingefügten Mantine-Variablen. */
 html:root[data-mantine-color-scheme="dark"] {
-  --ns-surface: var(--mantine-color-dark-6);
-  --ns-sunken: var(--mantine-color-dark-8);
-  --ns-line: #343e66;
-  --ns-caught-text: #ff9b92;
-  --ns-ok-text: #79ddbb;
+  --ns-bg:
+    radial-gradient(760px 560px at 6% -4%, #6b4a78 0, transparent 72%),
+    radial-gradient(820px 620px at 100% 4%, #34518c 0, transparent 72%),
+    radial-gradient(900px 560px at 62% 112%, #4d3b80 0, transparent 72%), #1d1e36;
+  --ns-glass: linear-gradient(160deg, #ffffff1f, #ffffff0d 45%, #ffffff14);
+  --ns-rim: linear-gradient(135deg, #ffffffb8, #ffffff24 26%, #ffffff0f 55%, #ffffff2b 78%, #ffffff85);
+  --ns-shadow: 0 14px 34px #0a0b1f47, inset 0 0 14px #ffffff12;
+  --ns-dock: linear-gradient(180deg, #34345aa8, #25264794);
+  --ns-panel: #2c2d4ff2;
+  --ns-pill: #ffffff2e;
+  --ns-pill-hover: #ffffff40;
+  --ns-pill-edge: inset 0 1px 1px #ffffff80, inset 0 -1px 1px #ffffff38;
+  --ns-well: #0e0f2147;
+  --ns-well-edge: #ffffff3d;
+  --ns-line: #ffffff17;
+  --ns-track-off: #ffffff3b;
+  --ns-solid: #eef0ff;
+  --ns-on-solid: #1d1e36;
+  --ns-blocked: #e3e6ff;
+  --ns-passed: #ffffff3b;
+  --ns-caught-text: #ffb3ad;
   --ns-warn-text: #fbcb6b;
-  --mantine-color-placeholder: #8f99c0;
-  --mantine-color-dimmed: #a6afd0;
-  --mantine-color-coral-light-color: var(--ns-caught-text);
-  --mantine-color-mint-light-color: var(--ns-ok-text);
-  --mantine-color-honey-light-color: var(--ns-warn-text);
-  --mantine-color-iris-light-color: #b9c1fb;
+  --mantine-color-body: #1d1e36;
+  --mantine-color-text: #f5f6fb;
+  --mantine-color-dimmed: #c9cce0;
+  --mantine-color-placeholder: #c0c3da;
+  --mantine-color-error: #ffb3ad;
 }
 
 html:root[data-mantine-color-scheme="light"] {
-  --ns-caught: #d9423c;
-  --ns-passed: #5566e0;
-  --ns-surface: #ffffff;
-  --ns-sunken: #e8ebf7;
-  --ns-line: #d5daee;
-  --ns-caught-text: #b9332f;
-  --ns-ok-text: #0f7156;
-  --ns-warn-text: #8a5805;
-  --mantine-color-body: #f3f5fc;
-  --mantine-color-dimmed: #59628a;
-  --mantine-color-text: #1b2140;
-  --mantine-color-placeholder: #667099;
-  --mantine-color-coral-light-color: var(--ns-caught-text);
-  --mantine-color-mint-light-color: var(--ns-ok-text);
-  --mantine-color-honey-light-color: var(--ns-warn-text);
-  --mantine-color-iris-light-color: #4353c9;
+  --ns-bg:
+    radial-gradient(760px 560px at 6% -4%, #ecd3ea 0, transparent 72%),
+    radial-gradient(820px 620px at 100% 4%, #c5d8fa 0, transparent 72%),
+    radial-gradient(900px 560px at 62% 112%, #d9ccf7 0, transparent 72%), #eceef8;
+  --ns-glass: linear-gradient(160deg, #ffffffb8, #ffffff80 45%, #ffffff9c);
+  --ns-rim: linear-gradient(135deg, #ffffff, #ffffffb3 30%, #7a7fb03d 60%, #ffffffb3 80%, #ffffff);
+  --ns-shadow: 0 12px 30px #3d427a24, inset 0 0 14px #ffffff80;
+  --ns-dock: linear-gradient(180deg, #ffffffb8, #ffffff94);
+  --ns-panel: #f8f8fef5;
+  --ns-pill: #ffffffd9;
+  --ns-pill-hover: #ffffff;
+  --ns-pill-edge: inset 0 1px 1px #ffffff, 0 1px 4px #3d427a38;
+  --ns-well: #4a4f8a1f;
+  --ns-well-edge: #4a4f8a66;
+  --ns-line: #4a4f8a24;
+  --ns-track-off: #7b80a6;
+  --ns-solid: #393b7c;
+  --ns-on-solid: #ffffff;
+  --ns-blocked: #494b98;
+  --ns-passed: #494b983d;
+  --ns-caught-text: #ab2c29;
+  --ns-warn-text: #825204;
+  --mantine-color-body: #eceef8;
+  --mantine-color-text: #20223f;
+  --mantine-color-dimmed: #4d5178;
+  --mantine-color-placeholder: #555980;
+  --mantine-color-error: #ab2c29;
 }
 
 html,
 body {
-  height: 100%;
+  min-height: 100%;
+  /* Per Tastatur angesprungene Elemente nicht hinter der unteren Leiste verstecken. */
+  scroll-padding: 24px 0 110px;
   -webkit-font-smoothing: antialiased;
 }
 
+body {
+  background: var(--mantine-color-body);
+}
+
+/* Eigene Ebene statt `background-attachment: fixed`, damit Scrollen flüssig bleibt. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--ns-bg);
+}
+
 :focus-visible {
-  outline: 2px solid var(--mantine-primary-color-filled);
+  outline: 2px solid var(--mantine-color-text);
   outline-offset: 2px;
 }
 
 h1,
-h2,
-h3 {
+h2 {
   text-wrap: balance;
 }
 
@@ -65,8 +100,196 @@ h3 {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--ns-line);
+  background: var(--ns-pill);
   border: 2px solid transparent;
   border-radius: 5px;
   background-clip: padding-box;
+}
+
+/* ---- Mantine-Bausteine im Glas-Look ---- */
+
+.mantine-Button-root {
+  border: 0;
+  background: var(--ns-pill);
+  box-shadow: var(--ns-pill-edge);
+  color: var(--mantine-color-text);
+  font-weight: 700;
+}
+
+.mantine-Button-root:hover {
+  background: var(--ns-pill-hover);
+  color: var(--mantine-color-text);
+}
+
+.mantine-Button-root[data-variant="filled"],
+.mantine-Button-root[data-variant="filled"]:hover {
+  background: var(--ns-solid);
+  box-shadow: none;
+  color: var(--ns-on-solid);
+}
+
+.mantine-Button-root[data-danger],
+.mantine-Button-root[data-danger]:hover {
+  background: var(--mantine-color-coral-6);
+  color: #ffffff;
+}
+
+.mantine-Button-root:disabled {
+  opacity: 0.5;
+}
+
+.mantine-Switch-track {
+  width: 58px;
+  min-width: 58px;
+  height: 30px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--ns-track-off);
+  box-shadow: inset 0 1px 3px #0003;
+}
+
+.mantine-Switch-thumb {
+  width: 34px;
+  height: 24px;
+  border: 0;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px #0004;
+  inset-inline-start: 3px;
+}
+
+.mantine-Switch-input:checked + .mantine-Switch-track {
+  background: var(--mantine-color-mint-5);
+}
+
+.mantine-Switch-input:checked + * > .mantine-Switch-thumb {
+  inset-inline-start: 21px;
+}
+
+.mantine-Switch-input:focus-visible + .mantine-Switch-track {
+  outline: 2px solid var(--mantine-color-text);
+  outline-offset: 2px;
+}
+
+.mantine-SegmentedControl-root {
+  padding: 4px;
+  border-radius: 24px;
+  background: var(--ns-well);
+}
+
+.mantine-SegmentedControl-indicator {
+  border-radius: 20px;
+  background: var(--ns-pill);
+  box-shadow: var(--ns-pill-edge);
+}
+
+.mantine-SegmentedControl-control::before {
+  display: none;
+}
+
+.mantine-SegmentedControl-label,
+.mantine-SegmentedControl-label:hover {
+  padding: 8px 16px;
+  color: var(--mantine-color-text);
+  font-weight: 650;
+}
+
+.mantine-Input-input {
+  min-height: 46px;
+  border-color: var(--ns-well-edge);
+  border-radius: 23px;
+  background: var(--ns-well);
+  color: var(--mantine-color-text);
+}
+
+.mantine-InputWrapper-label {
+  margin-bottom: 2px;
+  font-weight: 650;
+}
+
+.mantine-InputWrapper-description {
+  margin-bottom: 6px;
+  color: var(--mantine-color-dimmed);
+  font-size: 14px;
+}
+
+.mantine-InputWrapper-error {
+  font-size: 14px;
+}
+
+.mantine-Modal-content,
+.mantine-Drawer-content,
+.mantine-Menu-dropdown,
+.mantine-Popover-dropdown,
+.mantine-Spotlight-content,
+.mantine-Notification-root {
+  border: 1px solid var(--ns-line);
+  background: var(--ns-panel);
+  box-shadow: 0 24px 60px #0a0b1f66;
+  backdrop-filter: blur(24px) saturate(1.3);
+}
+
+.mantine-Modal-content,
+.mantine-Spotlight-content {
+  border-radius: 30px;
+}
+
+.mantine-Drawer-content {
+  height: calc(100% - 24px);
+  margin: 12px;
+  border-radius: 30px;
+}
+
+.mantine-Modal-header,
+.mantine-Drawer-header,
+.mantine-Spotlight-body,
+.mantine-Spotlight-search {
+  background: transparent;
+}
+
+.mantine-Modal-header,
+.mantine-Drawer-header {
+  padding: 22px 24px 12px;
+}
+
+.mantine-Modal-body,
+.mantine-Drawer-body {
+  padding: 0 24px 24px;
+}
+
+.mantine-Spotlight-search {
+  border: 0;
+}
+
+.mantine-Spotlight-action[data-selected],
+.mantine-Menu-item:where([data-hovered]),
+.mantine-Select-option:hover {
+  background: var(--ns-pill);
+  color: var(--mantine-color-text);
+}
+
+.mantine-Notification-root {
+  border-radius: 22px;
+}
+
+.mantine-Notification-title,
+.mantine-Notification-description {
+  color: var(--mantine-color-text);
+}
+
+.mantine-Tooltip-tooltip {
+  background: var(--ns-solid);
+  color: var(--ns-on-solid);
+  font-weight: 650;
+}
+
+/* ---- Weniger Effekte: keine Unschärfe, keine Brechung, keine Bewegung ---- */
+
+html[data-calm] * {
+  backdrop-filter: none !important;
+  transition: none !important;
+}
+
+html[data-calm] {
+  --ns-dock: var(--ns-panel) !important;
 }

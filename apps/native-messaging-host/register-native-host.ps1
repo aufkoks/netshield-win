@@ -4,7 +4,7 @@
 .DESCRIPTION
     Erzeugt das Native-Messaging-Manifest (com.netshield.win.json) mit dem Pfad zur gebauten
     netshield-native-host.exe und traegt die Registrierung unter HKCU fuer Google Chrome,
-    Microsoft Edge und Brave ein. Erfordert keine Administratorrechte und unterstuetzt -WhatIf.
+    Microsoft Edge, Brave und Firefox ein (Opera und Vivaldi nutzen den Eintrag von Chrome). Erfordert keine Administratorrechte und unterstuetzt -WhatIf.
 .PARAMETER ExtensionId
     Die 32-stellige Chrome/Chromium-Erweiterungs-ID (Kleinbuchstaben a-p).
     Standardmaessig wird die deterministische NetShieldWin-ID aus apps/chrome-extension/manifest.json
@@ -15,7 +15,7 @@
 .PARAMETER ManifestDir
     Zielverzeichnis fuer com.netshield.win.json. Standard: %LOCALAPPDATA%\NetShieldWin\native-messaging.
 .PARAMETER Browsers
-    Browser-Ziele fuer die HKCU-Registrierung. Standard: Chrome, Edge, Brave.
+    Browser-Ziele fuer die HKCU-Registrierung. Standard: Chrome, Edge, Brave, Firefox.
 .EXAMPLE
     .\register-native-host.ps1 -WhatIf
 .EXAMPLE
@@ -36,8 +36,8 @@ param(
     [string]$ManifestDir = (Join-Path $env:LOCALAPPDATA 'NetShieldWin\native-messaging'),
 
     [Parameter(Mandatory = $false)]
-    [ValidateSet('Chrome', 'Edge', 'Brave')]
-    [string[]]$Browsers = @('Chrome', 'Edge', 'Brave')
+    [ValidateSet('Chrome', 'Edge', 'Brave', 'Firefox')]
+    [string[]]$Browsers = @('Chrome', 'Edge', 'Brave', 'Firefox')
 )
 
 Set-StrictMode -Version Latest
@@ -79,6 +79,8 @@ $ResolvedHostExePath = if (Test-Path -LiteralPath $HostExePath) {
 }
 
 $ManifestPath = Join-Path $ManifestDir "$HostName.json"
+$FirefoxManifestPath = Join-Path $ManifestDir "$HostName.firefox.json"
+$FirefoxExtensionId = 'erweiterung@netshieldwin.local'
 $AllowedOrigins = [string[]]@("chrome-extension://$ExtensionId/")
 
 $ManifestObject = [ordered]@{
@@ -91,6 +93,9 @@ $ManifestObject = [ordered]@{
 
 # PowerShell 5.1 ConvertTo-Json liefert sauberes JSON; UTF-8 ohne BOM schreiben, da Chrome BOM ablehnt.
 $ManifestJson = ($ManifestObject | ConvertTo-Json -Depth 4) + "`r`n"
+$ManifestObject.Remove('allowed_origins')
+$ManifestObject['allowed_extensions'] = [string[]]@($FirefoxExtensionId)
+$FirefoxManifestJson = ($ManifestObject | ConvertTo-Json -Depth 4) + "`r`n"
 
 if (-not (Test-Path -LiteralPath $ManifestDir)) {
     if ($PSCmdlet.ShouldProcess($ManifestDir, 'Create Native Messaging manifest directory')) {
@@ -101,21 +106,24 @@ if (-not (Test-Path -LiteralPath $ManifestDir)) {
 if ($PSCmdlet.ShouldProcess($ManifestPath, "Write Native Messaging manifest pointing to $ResolvedHostExePath")) {
     $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($ManifestPath, $ManifestJson, $Utf8NoBom)
+    [System.IO.File]::WriteAllText($FirefoxManifestPath, $FirefoxManifestJson, $Utf8NoBom)
 }
 
 $BrowserRegPaths = @{
-    Chrome = "HKCU:\Software\Google\Chrome\NativeMessagingHosts\$HostName"
-    Edge   = "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\$HostName"
-    Brave  = "HKCU:\Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\$HostName"
+    Chrome  = "HKCU:\Software\Google\Chrome\NativeMessagingHosts\$HostName"
+    Edge    = "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\$HostName"
+    Brave   = "HKCU:\Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\$HostName"
+    Firefox = "HKCU:\Software\Mozilla\NativeMessagingHosts\$HostName"
 }
 
 foreach ($Browser in $Browsers) {
     $RegPath = $BrowserRegPaths[$Browser]
-    if ($PSCmdlet.ShouldProcess($RegPath, "Register HKCU Native Messaging Host for $Browser -> $ManifestPath")) {
+    $BrowserManifest = if ($Browser -eq 'Firefox') { $FirefoxManifestPath } else { $ManifestPath }
+    if ($PSCmdlet.ShouldProcess($RegPath, "Register HKCU Native Messaging Host for $Browser -> $BrowserManifest")) {
         if (-not (Test-Path -LiteralPath $RegPath)) {
             New-Item -Path $RegPath -Force | Out-Null
         }
-        Set-ItemProperty -Path $RegPath -Name '(Default)' -Value $ManifestPath -Type String
+        Set-ItemProperty -Path $RegPath -Name '(Default)' -Value $BrowserManifest -Type String
     }
 }
 

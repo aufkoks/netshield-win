@@ -1,0 +1,110 @@
+{
+  "description": {
+    "message": "Steuert NetShieldWin direkt im Browser: Schutz pausieren, Werbung pro Seite erlauben und sehen, was blockiert wurde."
+  },
+  "on": {
+    "message": "Alles sauber"
+  },
+  "onHint": {
+    "message": "Der Schutz ist an"
+  },
+  "paused": {
+    "message": "Kurze Pause"
+  },
+  "pausedHint": {
+    "message": "Bis $1 Uhr kommt alles durch"
+  },
+  "off": {
+    "message": "Schutz ist aus"
+  },
+  "offHint": {
+    "message": "Werbung kommt gerade durch"
+  },
+  "protection": {
+    "message": "Schutz"
+  },
+  "pause": {
+    "message": "5 Minuten pausieren"
+  },
+  "resume": {
+    "message": "Jetzt fortsetzen"
+  },
+  "turnOn": {
+    "message": "Schutz einschalten"
+  },
+  "blocked": {
+    "message": "Mal auf dieser Seite blockiert"
+  },
+  "allowAds": {
+    "message": "Werbung hier erlauben"
+  },
+  "leave": {
+    "message": "Seite in Ruhe lassen"
+  },
+  "leaveHint": {
+    "message": "Hilft, wenn sie nicht richtig lädt"
+  },
+  "more": {
+    "message": "Mehr"
+  },
+  "blockSite": {
+    "message": "Diese Seite sperren"
+  },
+  "cosmetic": {
+    "message": "Leere Werbeflächen ausblenden"
+  },
+  "cosmeticOff": {
+    "message": "In der App ausgeschaltet"
+  },
+  "autoReload": {
+    "message": "Nach Änderungen neu laden"
+  },
+  "recent": {
+    "message": "Zuletzt auf dieser Seite"
+  },
+  "noRequests": {
+    "message": "Noch keine Anfragen. Lade die Seite neu."
+  },
+  "out_blocked": {
+    "message": "Blockiert"
+  },
+  "out_allowed": {
+    "message": "Durchgelassen"
+  },
+  "out_bypassed": {
+    "message": "Nicht angetastet"
+  },
+  "out_paused_allow": {
+    "message": "Pause"
+  },
+  "out_error": {
+    "message": "Fehler"
+  },
+  "noSite": {
+    "message": "Keine Webseite"
+  },
+  "noSiteHint": {
+    "message": "Öffne eine Webseite, um sie hier zu steuern."
+  },
+  "offline": {
+    "message": "NetShieldWin läuft nicht"
+  },
+  "offlineHint": {
+    "message": "Starte das Programm auf deinem PC. Die Verbindung kommt dann von selbst zurück."
+  },
+  "notConnected": {
+    "message": "Noch nicht verbunden"
+  },
+  "notConnectedHint": {
+    "message": "Öffne NetShieldWin, gehe zu Einstellungen und klicke bei „Browser-Erweiterung“ auf „Einrichten“."
+  },
+  "retry": {
+    "message": "Erneut verbinden"
+  },
+  "failed": {
+    "message": "Das hat nicht geklappt. Versuche es noch einmal."
+  },
+  "loading": {
+    "message": "Wird geladen"
+  }
+}

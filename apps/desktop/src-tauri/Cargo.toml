@@ -2,7 +2,7 @@
 name = "netshield-desktop"
 version = "0.1.2"
 edition = "2021"
-description = "NetShieldWin Desktop Tray & Homarr-Style Dark-Mode Dashboard"
+description = "NetShieldWin Desktop-App mit Tray-Menü"
 license = "MIT"
 
 [lib]

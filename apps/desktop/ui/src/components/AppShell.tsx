@@ -2,109 +2,128 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import type { PropsWithChildren } from "react";
-import { Button, Kbd, Loader, Text, Title, UnstyledButton } from "@mantine/core";
+import { useEffect, type PropsWithChildren } from "react";
+import { Button, Loader, Text, Title, Tooltip, UnstyledButton } from "@mantine/core";
+import { useLocalStorage } from "@mantine/hooks";
 import { Spotlight, spotlight } from "@mantine/spotlight";
 import {
   IconActivity,
-  IconApps,
+  IconAdjustments,
   IconFilter,
   IconHome,
-  IconRoadSign,
   IconSearch,
   IconSettings,
 } from "@tabler/icons-react";
+import { Glass } from "@/components/Glass";
 import { NetShieldLogo } from "@/components/NetShieldLogo";
 import { NetShieldProvider, useNetShield } from "@/components/NetShieldProvider";
+import { useI18n } from "@/i18n";
 import classes from "./AppShell.module.css";
 
 const NAV = [
-  { href: "/", label: "Übersicht", hint: "Schutz an, aus oder pausieren", icon: IconHome },
-  { href: "/programme/", label: "Programme", hint: "Spiele, Chats und Launcher ausnehmen", icon: IconApps },
-  { href: "/aktivitaet/", label: "Aktivität", hint: "Alle Anfragen live ansehen", icon: IconActivity },
-  { href: "/filterlisten/", label: "Filterlisten", hint: "Was abgefangen wird", icon: IconFilter },
-  { href: "/regeln/", label: "Eigene Regeln", hint: "Adressen erlauben oder sperren", icon: IconRoadSign },
-  { href: "/einstellungen/", label: "Einstellungen", hint: "Zertifikat, Browser, Updates, Hilfe", icon: IconSettings },
-];
+  { href: "/", id: "home", icon: IconHome },
+  { href: "/aktivitaet/", id: "activity", icon: IconActivity },
+  { href: "/filterlisten/", id: "lists", icon: IconFilter },
+  { href: "/regeln/", id: "rules", icon: IconAdjustments },
+  { href: "/einstellungen/", id: "settings", icon: IconSettings },
+] as const;
 
-const STATE = {
-  running: { label: "Schutz ist an", color: "var(--mantine-color-mint-5)" },
-  paused: { label: "Schutz pausiert", color: "var(--mantine-color-honey-4)" },
-  stopped: { label: "Schutz ist aus", color: "var(--mantine-color-gray-6)" },
-};
+/** Schalter „Weniger Effekte“; die Regeln dazu stehen in `globals.css`. */
+export const useCalm = () => useLocalStorage({ key: "netshield-calm", defaultValue: false });
 
 function Frame({ children }: PropsWithChildren) {
-  const { status, profiles, isPreview } = useNetShield();
+  const { config, isPreview } = useNetShield();
+  const { t } = useI18n();
   const path = usePathname();
   const router = useRouter();
-  const state = STATE[status.mode.state];
+  const s = t.settings;
 
   return (
     <div className={classes.shell}>
       <a href="#inhalt" className={classes.skip}>
-        Zum Inhalt springen
+        {t.skip}
       </a>
-      <aside className={classes.side}>
+      <header className={classes.top}>
         <div className={classes.brand}>
-          <NetShieldLogo size={30} />
-          <span>NetShieldWin</span>
+          <NetShieldLogo size={34} />
+          NetShieldWin
         </div>
-        <UnstyledButton className={classes.search} onClick={spotlight.open}>
-          <IconSearch size={17} aria-hidden />
-          <span>Suchen</span>
-          <Kbd size="xs">Strg K</Kbd>
-        </UnstyledButton>
-        <nav aria-label="Hauptnavigation" className={classes.nav}>
-          {NAV.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className={classes.link}
-              aria-current={(href === "/" ? path === "/" : path.startsWith(href.slice(0, -1))) ? "page" : undefined}
-            >
-              <Icon size={20} stroke={1.8} aria-hidden />
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <div className={classes.foot}>
-          <span className={classes.state} role="status">
-            <span className={classes.dot} style={{ background: state.color }} />
-            {state.label}
-          </span>
-          <Text size="xs" c="dimmed">
-            Version {process.env.NEXT_PUBLIC_APP_VERSION}
-            {isPreview && " (Vorschau mit Beispieldaten)"}
-          </Text>
-        </div>
-      </aside>
+        {isPreview && <span className={classes.preview}>{t.preview}</span>}
+        <Glass className={classes.search} rim={16} strength={70}>
+          <UnstyledButton className={classes.searchButton} onClick={spotlight.open}>
+            <IconSearch size={18} aria-hidden />
+            {t.search}
+          </UnstyledButton>
+        </Glass>
+      </header>
       <main id="inhalt" className={classes.main} tabIndex={-1}>
-        <div className={classes.content}>{children}</div>
+        {children}
       </main>
+      <div className={classes.dockWrap}>
+        <Glass className={classes.dock}>
+          <nav aria-label={t.mainNav} className={classes.nav}>
+            {NAV.map(({ href, id, icon: Icon }) => {
+              const current = href === "/" ? path === "/" : path.startsWith(href.slice(0, -1));
+              return (
+                <Tooltip key={id} label={t.nav[id]} disabled={current}>
+                  <Link
+                    href={href}
+                    className={classes.link}
+                    aria-label={t.nav[id]}
+                    aria-current={current ? "page" : undefined}
+                  >
+                    <Icon size={22} stroke={1.8} aria-hidden />
+                    {current && t.nav[id]}
+                  </Link>
+                </Tooltip>
+              );
+            })}
+          </nav>
+        </Glass>
+      </div>
       <Spotlight
         limit={8}
         scrollable
         shortcut={["mod + K"]}
-        nothingFound="Nichts gefunden"
+        nothingFound={t.nothingFound}
         searchProps={{
-          placeholder: "Seite oder Programm suchen",
+          placeholder: t.searchHint,
           leftSection: <IconSearch size={18} />,
-          "aria-label": "Suchen",
+          "aria-label": t.search,
         }}
         actions={[
-          ...NAV.map(({ href, label, hint, icon: Icon }) => ({
-            id: href,
-            label,
-            description: hint,
+          ...NAV.map(({ href, id, icon: Icon }) => ({
+            id,
+            label: t.nav[id],
+            description: t.navHint[id],
             leftSection: <Icon size={20} />,
             onClick: () => router.push(href),
           })),
-          ...profiles.map((p) => ({
-            id: p.id,
-            label: p.name,
-            description: p.enabled ? "Wird in Ruhe gelassen" : "Wird gefiltert",
-            leftSection: <IconApps size={20} />,
-            onClick: () => router.push(`/programme/?q=${encodeURIComponent(p.name)}`),
+          ...(
+            [
+              [s.language, ""],
+              [s.look, ""],
+              [s.calm, s.calmHint],
+              [s.autostart, s.autostartHint],
+              [s.cert, s.certAskHint],
+              [s.trouble, s.troubleHint],
+              [s.noNet, s.noNetHint],
+              [s.extension, s.extensionHint],
+              [s.advanced, s.advancedHint],
+            ] as const
+          ).map(([label, description]) => ({
+            id: `setting-${label}`,
+            label,
+            description,
+            leftSection: <IconSettings size={20} />,
+            onClick: () => router.push("/einstellungen/"),
+          })),
+          ...config.filter_lists.map((list) => ({
+            id: list.id,
+            label: list.name,
+            description: t.lists.about[list.id] ?? list.url,
+            leftSection: <IconFilter size={20} />,
+            onClick: () => router.push("/filterlisten/"),
           })),
         ]}
       />
@@ -113,25 +132,33 @@ function Frame({ children }: PropsWithChildren) {
 }
 
 function Start({ error, retry }: { error: string | null; retry: () => void }) {
+  const { t } = useI18n();
   return (
     <div className={classes.start}>
       <NetShieldLogo size={64} />
       {error ? (
         <>
-          <Title order={1}>NetShieldWin antwortet nicht</Title>
+          <Title order={1}>{t.noAnswer}</Title>
           <Text c="dimmed" maw={460}>
-            Schließe das Programm über das Symbol neben der Uhr und starte es neu. Meldung: {error}
+            {t.noAnswerHint} ({error})
           </Text>
-          <Button onClick={retry}>Erneut versuchen</Button>
+          <Button variant="filled" onClick={retry}>
+            {t.retry}
+          </Button>
         </>
       ) : (
-        <Loader size="sm" aria-label="Wird geladen" />
+        <Loader size="sm" aria-label={t.loading} />
       )}
     </div>
   );
 }
 
 export function AppShell({ children }: PropsWithChildren) {
+  const [calm] = useCalm();
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-calm", calm);
+  }, [calm]);
+
   return (
     <NetShieldProvider fallback={(error, retry) => <Start error={error} retry={retry} />}>
       <Frame>{children}</Frame>

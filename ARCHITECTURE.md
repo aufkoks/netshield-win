@@ -26,7 +26,7 @@ netshield-win/
 │   └── integration-tests/             # [M1: 6 E2E-Tests]      -> OWNER: Worker 4
 ├── apps/
 │   ├── cli-runner/                    # [M1] CLI-Starter für lokale Tests & Proxy-Reset
-│   ├── desktop/                       # [Placeholder]          -> OWNER: Worker 3 (Tauri v2 + Homarr-UI)
+│   ├── desktop/                       # [Placeholder]          -> OWNER: Worker 3 (Tauri v2 + Next.js)
 │   ├── chrome-extension/              # [Placeholder]          -> OWNER: Worker 5 (Chrome MV3 Popup)
 │   └── native-messaging-host/         # [Placeholder]          -> OWNER: Worker 5 (Rust stdio <-> Named Pipe)
 └── packaging/                         # [Placeholder]          -> OWNER: Worker 4 (NSIS/MSI, Security-Audit)
@@ -101,26 +101,13 @@ Alle Worker bauen **ausschließlich** gegen diese bereits verdrahteten Verträge
 
 ---
 
-## 5. UI Design System (Homarr-Referenz)
+## 5. UI Design System (Liquid Glass)
 
-Verbindliche visuelle Orientierung für **Worker 3 (Tauri-Dashboard)** und **Worker 5 (Chrome-Extension-Popup)**:
-- **Referenz-Repository:** `https://github.com/homarr-labs/homarr` (Commit `1fbe84459829b78dd83b663463679b3bd83ee2c9`)
-- **UI-Framework (Empfehlung für Worker 3):** **Mantine v8** (`@mantine/core`, `@mantine/charts` optional, `v8CssVariablesResolver`) mit React + TypeScript + Vite.
-- **Extrahierte Design-Tokens (direkt aus `packages/ui/src/theme.ts` & `apps/nextjs/src/styles/color-scheme.scss`):**
-  - **Primary Color:** `"red"` (Mantine Default, mit `autoContrast: true`; optional konfigurierbare Akzentfarbe im Stil von Homarrs `BoardMantineProvider`).
-  - **Dark-Mode-Hintergrund:** `#242424` (eliminiert White-Flash bereits per CSS in `html`).
-  - **Typografie:** `Inter, system-ui, -apple-system, sans-serif`; Monospace: `ui-monospace, 'Cascadia Code', 'Fira Code', monospace`.
-  - **Headings:** `fontWeight: 600` (h1/h2 `700`), Größen: h1 `36px`, h2 `24px`, h3 `20px`, h4 `16px`, h5 `14px`, h6 `12px`.
-  - **Radien:** `xs: 4px`, `sm: 4px`, `md: 8px`, `lg: 12px`, `xl: 16px`, `defaultRadius: "md"`.
-  - **Spacing:** `xs: 10px`, `sm: 12px`, `md: 16px`, `lg: 20px`, `xl: 32px`.
-  - **Komponenten-Defaults:**
-    - `Card`: `withBorder: true`, `radius: "lg"` (`12px`) — modulares Kachel-/Widget-Grid wie bei Homarr.
-    - `Paper`: `withBorder: true`, `radius: "md"` (`8px`).
-    - `Button` & `ActionIcon`: `radius: "md"` (`8px`), `cursorType: "pointer"`.
-    - `NavLink`: `borderRadius: 5px`.
-    - `Tooltip`: `openDelay: 300`, `Menu`: `withArrow: true`.
-    - `shadows`: dezent (`xs` `0 1px 2px rgba(0,0,0,0.04)` bis `xl` `0 8px 24px rgba(0,0,0,0.12)`).
-  - **Motion:** `respectReducedMotion: true`.
+- **Farben und Glas:** `apps/desktop/ui/src/styles/globals.css` (Variablen `--ns-*`, dunkel und hell) und `components/theme.ts`. Violett bedient, Koralle heißt „blockiert“, Grün heißt „an“. Schrift: Manrope, lokal gebündelt.
+- **Echte Lichtbrechung** (`components/Glass.tsx`) nur für kleine Flächen über scrollendem Inhalt (Leiste unten, Suche). Karten nutzen `Card` mit reinem CSS, das spart Grafikleistung. `html[data-calm]` („Weniger Effekte“) schaltet Unschärfe, Brechung und Bewegung ab.
+- **Seiten:** `/`, `/aktivitaet/`, `/filterlisten/`, `/regeln/`, `/einstellungen/`. Ohne Tauri läuft die Oberfläche mit Beispieldaten aus `api/mockBackend.ts` (`npm run dev`).
+- **Texte:** `src/i18n/de.ts` ist die Vorlage. Ihr Typ erzwingt, dass jede Sprache vollständig ist. Tray-Texte stehen in `src-tauri/src/tray.rs`, die der Erweiterung in `apps/chrome-extension/_locales/`.
+- **Erweiterung:** `popup.css` übernimmt dieselben Farbwerte. Ändern sich die Farben der App, müssen sie dort nachgezogen werden.
 
 ---
 

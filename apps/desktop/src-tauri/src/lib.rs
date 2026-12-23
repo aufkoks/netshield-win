@@ -1,5 +1,5 @@
 pub mod autostart;
-pub mod chrome_bridge;
+pub mod browser_bridge;
 pub mod commands;
 pub mod single_instance;
 pub mod state;
@@ -112,7 +112,7 @@ pub fn run() {
             commands::remove_bypass_domain,
             commands::list_bypass_entries,
             commands::list_app_profiles,
-            commands::set_app_profile_enabled,
+            commands::set_language,
             commands::list_filter_lists,
             commands::toggle_filter_list,
             commands::add_custom_list,
@@ -124,9 +124,8 @@ pub fn run() {
             commands::update_settings,
             commands::get_autostart_enabled,
             commands::set_autostart_enabled,
-            commands::get_chrome_integration_status,
-            commands::register_chrome_extension,
-            commands::install_chrome_extension,
+            commands::list_browsers,
+            commands::install_extension,
             commands::get_updater_config,
             commands::set_updater_config,
             commands::check_app_update,

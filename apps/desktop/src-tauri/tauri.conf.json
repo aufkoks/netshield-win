@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "NetShieldWin — Werbe- & Tracker-Schutz",
+        "title": "NetShieldWin",
         "width": 1280,
         "height": 840,
         "minWidth": 960,
@@ -21,7 +21,7 @@
         "resizable": true,
         "center": true,
         "visible": true,
-        "backgroundColor": "#242424"
+        "backgroundColor": "#1d1e36"
       }
     ],
     "security": {
@@ -38,10 +38,15 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
+    "resources": {
+      "../../chrome-extension": "chrome-extension",
+      "../../../scripts": "scripts"
+    },
     "windows": {
       "nsis": {
+        "installerHooks": "../../../packaging/nsis/hooks.nsh",
         "displayLanguageSelector": false,
-        "languages": ["German", "English"]
+        "languages": ["German", "English", "French", "Spanish", "Turkish"]
       }
     }
   }

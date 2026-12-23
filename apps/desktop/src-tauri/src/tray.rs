@@ -17,15 +17,118 @@ const MENU_TOGGLE_PAUSE: &str = "tray_toggle_pause";
 const MENU_OPEN_DASHBOARD: &str = "tray_open_dashboard";
 const MENU_QUIT: &str = "tray_quit";
 
-pub fn status_label_for(status: &AppStatus) -> String {
-    match &status.mode {
-        ProtectionMode::Running => match status.bind_addr {
-            Some(addr) => format!("Status: Schutz aktiv ({addr})"),
-            None => "Status: Schutz aktiv".to_string(),
-        },
-        ProtectionMode::Paused { .. } => "Status: Für 5 Min pausiert".to_string(),
-        ProtectionMode::Stopped => "Status: Schutz gestoppt".to_string(),
+/// Texte des Tray-Menüs in einer Sprache.
+#[derive(Debug)]
+pub struct TrayTexts {
+    code: &'static str,
+    on: &'static str,
+    paused: &'static str,
+    off: &'static str,
+    turn_off: &'static str,
+    turn_on: &'static str,
+    pause: &'static str,
+    resume: &'static str,
+    open: &'static str,
+    quit: &'static str,
+}
+
+/// Dieselben Sprachen wie im Dashboard (`ui/src/i18n`). Die erste gilt, bis es sich meldet.
+static LANGUAGES: [TrayTexts; 6] = [
+    TrayTexts {
+        code: "de",
+        on: "Schutz ist an",
+        paused: "Schutz ist pausiert",
+        off: "Schutz ist aus",
+        turn_off: "Schutz ausschalten",
+        turn_on: "Schutz einschalten",
+        pause: "5 Minuten pausieren",
+        resume: "Schutz fortsetzen",
+        open: "NetShieldWin öffnen",
+        quit: "Beenden",
+    },
+    TrayTexts {
+        code: "en",
+        on: "Protection is on",
+        paused: "Protection is paused",
+        off: "Protection is off",
+        turn_off: "Turn protection off",
+        turn_on: "Turn protection on",
+        pause: "Pause for 5 minutes",
+        resume: "Resume protection",
+        open: "Open NetShieldWin",
+        quit: "Quit",
+    },
+    TrayTexts {
+        code: "fr",
+        on: "Protection activée",
+        paused: "Protection en pause",
+        off: "Protection désactivée",
+        turn_off: "Désactiver la protection",
+        turn_on: "Activer la protection",
+        pause: "Pause de 5 minutes",
+        resume: "Reprendre la protection",
+        open: "Ouvrir NetShieldWin",
+        quit: "Quitter",
+    },
+    TrayTexts {
+        code: "es",
+        on: "Protección activada",
+        paused: "Protección en pausa",
+        off: "Protección desactivada",
+        turn_off: "Desactivar la protección",
+        turn_on: "Activar la protección",
+        pause: "Pausar 5 minutos",
+        resume: "Reanudar la protección",
+        open: "Abrir NetShieldWin",
+        quit: "Salir",
+    },
+    TrayTexts {
+        code: "pl",
+        on: "Ochrona jest włączona",
+        paused: "Ochrona jest wstrzymana",
+        off: "Ochrona jest wyłączona",
+        turn_off: "Wyłącz ochronę",
+        turn_on: "Włącz ochronę",
+        pause: "Wstrzymaj na 5 minut",
+        resume: "Wznów ochronę",
+        open: "Otwórz NetShieldWin",
+        quit: "Zakończ",
+    },
+    TrayTexts {
+        code: "tr",
+        on: "Koruma açık",
+        paused: "Koruma duraklatıldı",
+        off: "Koruma kapalı",
+        turn_off: "Korumayı kapat",
+        turn_on: "Korumayı aç",
+        pause: "5 dakika duraklat",
+        resume: "Korumayı sürdür",
+        open: "NetShieldWin'i aç",
+        quit: "Çıkış",
+    },
+];
+
+/// Beschriftungen für Statuszeile, Schutz-Schalter und Pause-Punkt.
+fn labels(texts: &TrayTexts, mode: &ProtectionMode) -> [&'static str; 3] {
+    match mode {
+        ProtectionMode::Running => [texts.on, texts.turn_off, texts.pause],
+        ProtectionMode::Paused { .. } => [texts.paused, texts.turn_off, texts.resume],
+        ProtectionMode::Stopped => [texts.off, texts.turn_on, texts.pause],
     }
+}
+
+pub fn set_language(app: &AppHandle<Wry>, code: &str, status: &AppStatus) {
+    let Some(texts) = LANGUAGES.iter().find(|t| t.code == code) else {
+        return;
+    };
+    if let Ok(mut guard) = app.state::<Arc<DesktopState>>().tray_refs.lock() {
+        if let Some(refs) = guard.as_mut() {
+            refs.texts = texts;
+            let _ = refs.open_item.set_text(texts.open);
+            let _ = refs.quit_item.set_text(texts.quit);
+        }
+    }
+    refresh_tray_menu(app, status);
 }
 
 pub fn show_and_focus_main_window(app: &AppHandle<Wry>) {
@@ -41,55 +144,34 @@ pub fn refresh_tray_menu(app: &AppHandle<Wry>, status: &AppStatus) {
     let state = app.state::<Arc<DesktopState>>();
     if let Ok(guard) = state.tray_refs.lock() {
         if let Some(refs) = guard.as_ref() {
-            let _ = refs.status_item.set_text(status_label_for(status));
-            match &status.mode {
-                ProtectionMode::Running => {
-                    let _ = refs.toggle_protection_item.set_text("Schutz ausschalten");
-                    let _ = refs.toggle_pause_item.set_text("Für 5 Min pausieren");
-                    let _ = refs.toggle_pause_item.set_enabled(true);
-                }
-                ProtectionMode::Paused { .. } => {
-                    let _ = refs.toggle_protection_item.set_text("Schutz ausschalten");
-                    let _ = refs.toggle_pause_item.set_text("Schutz fortsetzen");
-                    let _ = refs.toggle_pause_item.set_enabled(true);
-                }
-                ProtectionMode::Stopped => {
-                    let _ = refs.toggle_protection_item.set_text("Schutz einschalten");
-                    let _ = refs.toggle_pause_item.set_text("Für 5 Min pausieren");
-                    let _ = refs.toggle_pause_item.set_enabled(false);
-                }
-            }
+            let [state, toggle, pause] = labels(refs.texts, &status.mode);
+            let _ = refs.status_item.set_text(state);
+            let _ = refs.toggle_protection_item.set_text(toggle);
+            let _ = refs.toggle_pause_item.set_text(pause);
+            let _ = refs
+                .toggle_pause_item
+                .set_enabled(!matches!(status.mode, ProtectionMode::Stopped));
         }
     };
 }
 
 /// Initialisiert das native Windows-System-Tray-Icon samt Kontextmenü.
 pub fn setup_tray(app: &AppHandle<Wry>, initial_status: &AppStatus) -> tauri::Result<()> {
-    let status_item = MenuItem::with_id(
-        app,
-        MENU_STATUS,
-        status_label_for(initial_status),
-        false,
-        None::<&str>,
-    )?;
+    let texts = &LANGUAGES[0];
+    let [state, toggle, pause] = labels(texts, &initial_status.mode);
+    let status_item = MenuItem::with_id(app, MENU_STATUS, state, false, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let toggle_protection_item = MenuItem::with_id(
         app,
         MENU_TOGGLE_PROTECTION,
-        match initial_status.mode {
-            ProtectionMode::Stopped => "Schutz einschalten",
-            _ => "Schutz ausschalten",
-        },
+        toggle,
         true,
         None::<&str>,
     )?;
     let toggle_pause_item = MenuItem::with_id(
         app,
         MENU_TOGGLE_PAUSE,
-        match initial_status.mode {
-            ProtectionMode::Paused { .. } => "Schutz fortsetzen",
-            _ => "Für 5 Min pausieren",
-        },
+        pause,
         !matches!(initial_status.mode, ProtectionMode::Stopped),
         None::<&str>,
     )?;
@@ -97,11 +179,11 @@ pub fn setup_tray(app: &AppHandle<Wry>, initial_status: &AppStatus) -> tauri::Re
     let open_dashboard_item = MenuItem::with_id(
         app,
         MENU_OPEN_DASHBOARD,
-        "Dashboard öffnen",
+        texts.open,
         true,
         None::<&str>,
     )?;
-    let quit_item = MenuItem::with_id(app, MENU_QUIT, "Beenden", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, MENU_QUIT, texts.quit, true, None::<&str>)?;
 
     let menu = Menu::with_items(
         app,
@@ -123,6 +205,9 @@ pub fn setup_tray(app: &AppHandle<Wry>, initial_status: &AppStatus) -> tauri::Re
                 status_item,
                 toggle_protection_item,
                 toggle_pause_item,
+                open_item: open_dashboard_item,
+                quit_item,
+                texts,
             });
         };
     }
@@ -131,7 +216,7 @@ pub fn setup_tray(app: &AppHandle<Wry>, initial_status: &AppStatus) -> tauri::Re
 
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)
-        .tooltip("NetShieldWin — Werbe- & Tracker-Schutz")
+        .tooltip("NetShieldWin")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
@@ -211,37 +296,17 @@ pub fn setup_tray(app: &AppHandle<Wry>, initial_status: &AppStatus) -> tauri::Re
 #[cfg(test)]
 mod tests {
     use super::*;
-    use contracts::{CaStatus, CaStoreScope, FilterStats, LoopbackAddr, ProxyStats};
-
-    fn dummy_status(mode: ProtectionMode, bind_addr: Option<LoopbackAddr>) -> AppStatus {
-        AppStatus {
-            mode,
-            bind_addr,
-            system_proxy_active: true,
-            cosmetic_filtering_enabled: true,
-            https_inspection_enabled: true,
-            recovered_stale_proxy: false,
-            proxy_stats: ProxyStats::default(),
-            filter_stats: FilterStats::default(),
-            ca_status: CaStatus {
-                initialized: false,
-                installed_in_store: false,
-                store_scope: CaStoreScope::LocalMachineRoot,
-                subject: "CN=NetShieldWin".to_string(),
-                thumbprint_sha256: None,
-                cert_path: None,
-                not_after: None,
-                requires_uac_for_store_ops: true,
-            },
-        }
-    }
 
     #[test]
-    fn tray_status_label_matches_mode() {
-        let running = dummy_status(ProtectionMode::Running, Some(LoopbackAddr::new(8888)));
-        assert_eq!(status_label_for(&running), "Status: Schutz aktiv (127.0.0.1:8888)");
-
-        let stopped = dummy_status(ProtectionMode::Stopped, None);
-        assert_eq!(status_label_for(&stopped), "Status: Schutz gestoppt");
+    fn labels_match_mode_and_language() {
+        let german = &LANGUAGES[0];
+        assert_eq!(
+            labels(german, &ProtectionMode::Running),
+            ["Schutz ist an", "Schutz ausschalten", "5 Minuten pausieren"]
+        );
+        assert_eq!(
+            labels(&LANGUAGES[1], &ProtectionMode::Stopped)[1],
+            "Turn protection on"
+        );
     }
 }

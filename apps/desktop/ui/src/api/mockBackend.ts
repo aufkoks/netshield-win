@@ -1,13 +1,11 @@
 // Vorschau-Backend: läuft nur im normalen Browser, nie in der installierten App.
 import catalog from "../../../../../crates/contracts/data/app_profiles.json";
 import {
-  DEFAULT_CHROME_EXTENSION_ID,
   type AppConfig,
-  type AppProfileState,
   type AppSettings,
   type AppStatus,
   type BypassEntry,
-  type ChromeIntegrationStatus,
+  type BrowserStatus,
   type FilterListEntry,
   type TrafficDisposition,
   type TrafficEvent,
@@ -95,7 +93,6 @@ const config: AppConfig = {
     { id: "r2", kind: "block_domain", value: "telemetrie.example.com", enabled: true, note: null },
   ],
   bypass_entries: [],
-  disabled_app_profiles: [],
 };
 
 const status: AppStatus = {
@@ -126,17 +123,11 @@ const status: AppStatus = {
   },
 };
 
-let chrome: ChromeIntegrationStatus = {
-  registered: false,
-  registered_browsers: [],
-  manifest_path: null,
-  host_binary_path: null,
-  helper_script_path: null,
-  extension_dir_path: "C:\\Programme\\NetShieldWin\\chrome-extension",
-  extension_id: null,
-  default_extension_id: DEFAULT_CHROME_EXTENSION_ID,
-  message: "",
-};
+const browsers: BrowserStatus[] = [
+  ["chrome", "Google Chrome", "chrome://extensions"],
+  ["edge", "Microsoft Edge", "edge://extensions"],
+  ["firefox", "Firefox", "about:debugging#/runtime/this-firefox"],
+].map(([id, name, extensions_page]) => ({ id, name, extensions_page, connected: false, one_click: false }));
 let updater: UpdaterConfig = { source_kind: "github_release", remote_url: "", local_dir: "" };
 let events: TrafficEvent[] = [];
 let nextId = 1;
@@ -192,7 +183,6 @@ if (typeof window !== "undefined") {
 function bypassEntries(): BypassEntry[] {
   const own = new Set(config.bypass_entries.map((e) => e.pattern));
   const builtin = catalog.profiles
-    .filter((p) => !config.disabled_app_profiles.includes(p.id))
     .flatMap((p) =>
       p.domains
         .filter((d) => !own.has(d))
@@ -276,14 +266,8 @@ const commands: Record<string, (a: Args) => unknown> = {
     }
   },
   list_bypass_entries: bypassEntries,
-  list_app_profiles: () =>
-    catalog.profiles.map(
-      (p): AppProfileState => ({ ...p, enabled: !config.disabled_app_profiles.includes(p.id) })
-    ),
-  set_app_profile_enabled: ({ id, enabled }) => {
-    config.disabled_app_profiles = config.disabled_app_profiles.filter((p) => p !== id);
-    if (!enabled) config.disabled_app_profiles.push(id);
-  },
+  list_app_profiles: () => catalog.profiles,
+  set_language: () => undefined,
   toggle_filter_list: async ({ id, enabled }) => {
     await wait(400);
     const list = config.filter_lists.find((l) => l.id === id)!;
@@ -306,7 +290,7 @@ const commands: Record<string, (a: Args) => unknown> = {
       rule_count: 0,
       last_updated: null,
       etag: null,
-      last_error: "Server nicht erreichbar",
+      last_error: "Update-Server nicht erreichbar",
     });
     changed();
   },
@@ -342,20 +326,11 @@ const commands: Record<string, (a: Args) => unknown> = {
   },
   get_autostart_enabled: () => config.settings.auto_start_windows,
   set_autostart_enabled: ({ enabled }) => (config.settings.auto_start_windows = enabled),
-  get_chrome_integration_status: () => chrome,
-  install_chrome_extension: async () => {
+  list_browsers: () => browsers.map((b) => ({ ...b })),
+  install_extension: async ({ browser }) => {
     await wait(400);
-    chrome = { ...chrome, registered: true, registered_browsers: ["Google Chrome", "Microsoft Edge"] };
-    return {
-      extension_id: DEFAULT_CHROME_EXTENSION_ID,
-      extension_dir_path: chrome.extension_dir_path,
-      explorer_opened: true,
-      chrome_opened: true,
-      status: chrome,
-      message: "",
-    };
+    browsers.find((b) => b.id === browser)!.connected = true;
   },
-  register_chrome_extension: () => (chrome = { ...chrome, registered: true }),
   get_updater_config: () => updater,
   set_updater_config: (a) => (updater = a.config),
   check_app_update: async () => {

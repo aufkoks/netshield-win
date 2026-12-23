@@ -1,0 +1,110 @@
+{
+  "description": {
+    "message": "Control NetShieldWin from your browser: pause protection, allow ads per site and see what was blocked."
+  },
+  "on": {
+    "message": "All clean"
+  },
+  "onHint": {
+    "message": "Protection is on"
+  },
+  "paused": {
+    "message": "Short break"
+  },
+  "pausedHint": {
+    "message": "Everything gets through until $1"
+  },
+  "off": {
+    "message": "Protection is off"
+  },
+  "offHint": {
+    "message": "Ads are getting through"
+  },
+  "protection": {
+    "message": "Protection"
+  },
+  "pause": {
+    "message": "Pause for 5 minutes"
+  },
+  "resume": {
+    "message": "Resume now"
+  },
+  "turnOn": {
+    "message": "Turn protection on"
+  },
+  "blocked": {
+    "message": "blocked on this site"
+  },
+  "allowAds": {
+    "message": "Allow ads here"
+  },
+  "leave": {
+    "message": "Leave this site alone"
+  },
+  "leaveHint": {
+    "message": "Helps when it doesn't load properly"
+  },
+  "more": {
+    "message": "More"
+  },
+  "blockSite": {
+    "message": "Block this site"
+  },
+  "cosmetic": {
+    "message": "Hide empty ad spaces"
+  },
+  "cosmeticOff": {
+    "message": "Turned off in the app"
+  },
+  "autoReload": {
+    "message": "Reload after changes"
+  },
+  "recent": {
+    "message": "Recently on this site"
+  },
+  "noRequests": {
+    "message": "No requests yet. Reload the page."
+  },
+  "out_blocked": {
+    "message": "Blocked"
+  },
+  "out_allowed": {
+    "message": "Let through"
+  },
+  "out_bypassed": {
+    "message": "Left alone"
+  },
+  "out_paused_allow": {
+    "message": "Paused"
+  },
+  "out_error": {
+    "message": "Error"
+  },
+  "noSite": {
+    "message": "No website"
+  },
+  "noSiteHint": {
+    "message": "Open a website to control it here."
+  },
+  "offline": {
+    "message": "NetShieldWin is not running"
+  },
+  "offlineHint": {
+    "message": "Start the program on your PC. The connection then comes back by itself."
+  },
+  "notConnected": {
+    "message": "Not connected yet"
+  },
+  "notConnectedHint": {
+    "message": "Open NetShieldWin, go to Settings and click “Set up” next to “Browser extension”."
+  },
+  "retry": {
+    "message": "Connect again"
+  },
+  "failed": {
+    "message": "That didn't work. Try again."
+  },
+  "loading": {
+    "message": "Loading"
+  }
+}

@@ -2,13 +2,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   AppConfig,
-  AppProfileState,
+  AppProfile,
   AppSettings,
   AppStatus,
   BypassEntry,
   CaStatus,
-  ChromeInstallLaunchResult,
-  ChromeIntegrationStatus,
+  BrowserStatus,
   ListUpdateReport,
   TrafficEvent,
   UpdateCheckResult,
@@ -35,6 +34,9 @@ async function subscribe<T>(event: string, callback: (payload: T) => void): Prom
 }
 
 export const desktopApi = {
+  /** Sprache des Tray-Menüs */
+  setLanguage: (language: string) => call<void>("set_language", { language }),
+
   getStatus: () => call<AppStatus>("get_status"),
   getConfig: () => call<AppConfig>("get_config"),
   startProtection: () => call<AppStatus>("start_protection"),
@@ -52,9 +54,7 @@ export const desktopApi = {
   addBypassDomain: (domain: string) => call<void>("add_bypass_domain", { domain }),
   removeBypassDomain: (domain: string) => call<void>("remove_bypass_domain", { domain }),
 
-  listAppProfiles: () => call<AppProfileState[]>("list_app_profiles"),
-  setAppProfileEnabled: (id: string, enabled: boolean) =>
-    call<void>("set_app_profile_enabled", { id, enabled }),
+  listAppProfiles: () => call<AppProfile[]>("list_app_profiles"),
 
   toggleFilterList: (id: string, enabled: boolean) =>
     call<void>("toggle_filter_list", { id, enabled }),
@@ -69,14 +69,9 @@ export const desktopApi = {
   getAutostartEnabled: () => call<boolean>("get_autostart_enabled"),
   setAutostartEnabled: (enabled: boolean) => call<boolean>("set_autostart_enabled", { enabled }),
 
-  getChromeStatus: () => call<ChromeIntegrationStatus>("get_chrome_integration_status"),
-  installChromeExtension: () =>
-    call<ChromeInstallLaunchResult>("install_chrome_extension", { extensionId: null }),
-  registerChromeExtension: (extensionId: string) =>
-    call<ChromeIntegrationStatus>("register_chrome_extension", {
-      extensionId: extensionId.trim() || null,
-    }),
-
+  listBrowsers: () => call<BrowserStatus[]>("list_browsers"),
+  /** Meldet NetShieldWin beim Browser an und öffnet ihn samt Erweiterungsordner. */
+  installExtension: (browser: string) => call<void>("install_extension", { browser }),
   getUpdaterConfig: () => call<UpdaterConfig>("get_updater_config"),
   setUpdaterConfig: (config: UpdaterConfig) => call<UpdaterConfig>("set_updater_config", { config }),
   checkAppUpdate: () => call<UpdateCheckResult>("check_app_update"),

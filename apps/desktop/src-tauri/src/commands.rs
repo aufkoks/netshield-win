@@ -2,13 +2,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use contracts::{
-    AppConfig, AppController, AppProfileState, AppSettings, AppStatus, BypassEntry, CaStatus, DomainStats,
+    AppConfig, AppController, AppProfile, AppSettings, AppStatus, BypassEntry, CaStatus, DomainStats,
     FilterListEntry, ListUpdateReport, TrafficEvent, UserRule,
 };
 use tauri::{AppHandle, Emitter, State, Wry};
 
 use crate::autostart;
-use crate::chrome_bridge::{self, ChromeInstallLaunchResult, ChromeIntegrationStatus};
+use crate::browser_bridge::{self, BrowserStatus};
 use crate::state::DesktopState;
 use crate::tray::refresh_tray_menu;
 use crate::updater::{self, UpdateCheckResult, UpdateInstallResult, UpdaterConfig};
@@ -198,21 +198,14 @@ pub fn list_bypass_entries(state: State<'_, Arc<DesktopState>>) -> Result<Vec<By
 #[tauri::command]
 pub fn list_app_profiles(
     state: State<'_, Arc<DesktopState>>,
-) -> Result<Vec<AppProfileState>, String> {
+) -> Result<Vec<AppProfile>, String> {
     Ok(state.controller.list_app_profiles())
 }
 
+/// Übernimmt die im Dashboard gewählte Sprache für das Tray-Menü.
 #[tauri::command]
-pub async fn set_app_profile_enabled(
-    state: State<'_, Arc<DesktopState>>,
-    id: String,
-    enabled: bool,
-) -> Result<(), String> {
-    state
-        .controller
-        .set_app_profile_enabled(&id, enabled)
-        .await
-        .map_err(|e| e.to_string())
+pub fn set_language(app: AppHandle, state: State<'_, Arc<DesktopState>>, language: String) {
+    crate::tray::set_language(&app, &language, &state.controller.status());
 }
 
 #[tauri::command]
@@ -368,22 +361,13 @@ pub fn set_autostart_enabled(
 }
 
 #[tauri::command]
-pub fn get_chrome_integration_status() -> Result<ChromeIntegrationStatus, String> {
-    Ok(chrome_bridge::get_chrome_integration_status())
+pub fn list_browsers() -> Vec<BrowserStatus> {
+    browser_bridge::installed_browsers()
 }
 
 #[tauri::command]
-pub fn register_chrome_extension(
-    extension_id: Option<String>,
-) -> Result<ChromeIntegrationStatus, String> {
-    chrome_bridge::register_chrome_extension(extension_id.as_deref())
-}
-
-#[tauri::command]
-pub fn install_chrome_extension(
-    extension_id: Option<String>,
-) -> Result<ChromeInstallLaunchResult, String> {
-    chrome_bridge::install_chrome_extension(extension_id.as_deref())
+pub fn install_extension(browser: String) -> Result<(), String> {
+    browser_bridge::install_extension(&browser)
 }
 
 #[tauri::command]

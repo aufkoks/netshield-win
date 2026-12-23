@@ -1,17 +1,31 @@
 {
   "manifest_version": 3,
   "name": "NetShieldWin",
-  "version": "0.1.0",
-  "description": "Fernbedienung für NetShieldWin — systemweiter Windows-Ad- & Tracker-Blocker.",
+  "version": "0.2.0",
+  "description": "__MSG_description__",
+  "default_locale": "en",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4i3OwcYzn4Qn6sQiiuxUZfqPEMyvs86wyUsVc9gvVEUTd8+QE6PrZIQ3M7lwoSWMF/5xWoVX/VNvN3UAtUMjr1yBkK4UmYmZrpL9y5yC8ICZjut5HgOz7ONLlUUbXFKXdcDKvtGDIWtRruZGePt/Ix+8FcV1K0mASue+TWJcJel3If4fUsHyoxI1u4ZhldMXIry3OBYXSCJIvwjpMupOjYZWltBXwMb/AEMD+sOPHaZeLnO4P3ID4t84PXbzTmaGPcG6rXFb1QhKugrM0J7vdfqtefvkjmmziSP71qRj/3KEgd1efo7UgsPs0SEfislmxbqhw2GlyYHS8M7NUucBeQIDAQAB",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "erweiterung@netshieldwin.local",
+      "strict_min_version": "121.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
   "permissions": [
     "nativeMessaging",
     "tabs",
-    "activeTab",
     "storage"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
   },
   "action": {
     "default_popup": "popup.html",

@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use chrono::Utc;
 use contracts::{
-    app_catalog, app_profile_states, bypass_key, effective_bypass_entries,
-    effective_proxy_override, is_catalog_domain, AppConfig, AppController, AppProfileState,
+    app_catalog, bypass_key, effective_bypass_entries,
+    effective_proxy_override, is_catalog_domain, AppConfig, AppController, AppProfile,
     AppSettings, AppStatus, BypassCategory, BypassEntry, CaStatus, ContractError, ControlCommand,
     ControlPayload, DomainStats, FilterEngine, FilterListEntry, FilterListFormat, ListUpdateReport,
     LoopbackAddr, ProtectionMode, SystemProxyManager, TlsStack, TrafficEvent, UserRule,
@@ -719,25 +719,8 @@ impl AppController for RuntimeController {
         self.apply_exemptions().await
     }
 
-    fn list_app_profiles(&self) -> Vec<AppProfileState> {
-        app_profile_states(&self.config.lock().unwrap())
-    }
-
-    async fn set_app_profile_enabled(&self, id: &str, enabled: bool) -> Result<(), ContractError> {
-        if !app_catalog().profiles.iter().any(|p| p.id == id) {
-            return Err(ContractError::ConfigError(format!(
-                "Unbekanntes App-Profil: {id}"
-            )));
-        }
-        {
-            let mut cfg = self.config.lock().unwrap();
-            cfg.disabled_app_profiles.retain(|p| p != id);
-            if !enabled {
-                cfg.disabled_app_profiles.push(id.to_string());
-            }
-            self.save_config(&cfg)?;
-        }
-        self.apply_exemptions().await
+    fn list_app_profiles(&self) -> Vec<AppProfile> {
+        app_catalog().profiles.clone()
     }
 
     fn list_bypass_entries(&self) -> Vec<BypassEntry> {

@@ -1,8 +1,7 @@
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
 import "@mantine/spotlight/styles.css";
-import "@fontsource-variable/figtree/wght.css";
-import "@fontsource-variable/bricolage-grotesque/wght.css";
+import "@fontsource-variable/manrope/wght.css";
 import "@/styles/globals.css";
 
 import type { Metadata } from "next";
@@ -11,10 +10,11 @@ import { ColorSchemeScript, MantineProvider, mantineHtmlProps } from "@mantine/c
 import { Notifications } from "@mantine/notifications";
 import { AppShell } from "@/components/AppShell";
 import { theme } from "@/components/theme";
+import { LanguageProvider } from "@/i18n";
 
 export const metadata: Metadata = {
   title: "NetShieldWin",
-  description: "Fängt Werbung und Tracker auf deinem ganzen PC ab",
+  description: "Blockiert Werbung und Tracker auf dem ganzen PC",
 };
 
 export default function RootLayout({ children }: PropsWithChildren) {
@@ -25,8 +25,10 @@ export default function RootLayout({ children }: PropsWithChildren) {
       </head>
       <body>
         <MantineProvider theme={theme} defaultColorScheme="dark">
-          <Notifications position="bottom-right" zIndex={2000} />
-          <AppShell>{children}</AppShell>
+          <Notifications position="top-center" zIndex={2000} limit={3} autoClose={2500} />
+          <LanguageProvider>
+            <AppShell>{children}</AppShell>
+          </LanguageProvider>
         </MantineProvider>
       </body>
     </html>

@@ -16,12 +16,8 @@ let pollTimer = null;
 
 const pendingRequests = new Map();
 
-const connectionState = {
-  connected: false,
-  hostInstalled: true,
-  offlineReason: 'NetShieldWin nicht gestartet',
-  lastStatus: null,
-};
+// `hostInstalled` unterscheidet „App läuft nicht“ von „Browser noch nicht eingerichtet“.
+const connectionState = { connected: false, hostInstalled: true };
 
 function nextRequestId() {
   requestCounter += 1;
@@ -47,12 +43,12 @@ function scheduleReconnect() {
   }, delay);
 }
 
-function rejectAllPending(reason) {
-  for (const [id, entry] of pendingRequests.entries()) {
+function settleAllPending() {
+  for (const entry of pendingRequests.values()) {
     clearTimeout(entry.timer);
-    entry.reject(new Error(reason));
-    pendingRequests.delete(id);
+    entry.resolve(null);
   }
+  pendingRequests.clear();
 }
 
 function handleNativeMessage(message) {
@@ -68,22 +64,15 @@ function handleNativeMessage(message) {
   entry.resolve(message);
 }
 
-function handleNativeDisconnect() {
-  const lastErr = chrome.runtime.lastError ? chrome.runtime.lastError.message : '';
+function handleNativeDisconnect(port) {
+  // Firefox meldet den Grund am Port, Chromium über `lastError`.
+  const lastErr = port?.error?.message || chrome.runtime.lastError?.message || '';
   nativePort = null;
   connectionState.connected = false;
-  connectionState.lastStatus = null;
+  connectionState.hostInstalled =
+    !/not found|no such native application|specified native messaging host|forbidden|denied/i.test(lastErr);
 
-  const isMissingHost =
-    /not found|specified native messaging host/i.test(lastErr) ||
-    /forbidden|access.*denied/i.test(lastErr);
-
-  connectionState.hostInstalled = !isMissingHost;
-  connectionState.offlineReason = isMissingHost
-    ? 'Native Messaging Host nicht registriert (register-native-host.ps1 ausführen)'
-    : 'NetShieldWin nicht gestartet';
-
-  rejectAllPending(connectionState.offlineReason);
+  settleAllPending();
   scheduleReconnect();
 }
 
@@ -98,103 +87,55 @@ function ensurePort() {
     port.onDisconnect.addListener(handleNativeDisconnect);
     nativePort = port;
     return port;
-  } catch (err) {
+  } catch {
     connectionState.connected = false;
     connectionState.hostInstalled = false;
-    connectionState.offlineReason =
-      err && err.message ? err.message : 'Verbindung zum Native Messaging Host fehlgeschlagen';
     scheduleReconnect();
     return null;
   }
 }
 
-function sendControlCommand(command) {
-  return new Promise((resolve) => {
-    const port = ensurePort();
-    if (!port) {
-      resolve({
-        ok: false,
-        offline: true,
-        payload: null,
-        error: connectionState.offlineReason,
-      });
-      return;
-    }
-
-    const id = nextRequestId();
+/** Liefert die Daten der Antwort. `error` ist die Meldung der App, bei fehlender Verbindung leer. */
+async function sendControlCommand(command) {
+  const port = ensurePort();
+  if (!port) {
+    return { ok: false };
+  }
+  const id = nextRequestId();
+  const response = await new Promise((resolve) => {
     const timer = setTimeout(() => {
       pendingRequests.delete(id);
-      connectionState.connected = false;
-      connectionState.offlineReason = 'Zeitüberschreitung bei NetShieldWin';
-      resolve({
-        ok: false,
-        offline: true,
-        payload: null,
-        error: connectionState.offlineReason,
-      });
+      resolve(null);
     }, REQUEST_TIMEOUT_MS);
-
-    pendingRequests.set(id, {
-      timer,
-      resolve: (resp) => {
-        if (resp.ok) {
-          connectionState.connected = true;
-          connectionState.hostInstalled = true;
-          connectionState.offlineReason = '';
-          reconnectDelayMs = MIN_RECONNECT_DELAY_MS;
-          resolve({
-            ok: true,
-            offline: false,
-            payload: resp.payload || null,
-            error: null,
-          });
-          return;
-        }
-
-        const errText = typeof resp.error === 'string' ? resp.error : 'Unbekannter Fehler';
-        const isOffline = errText.startsWith(OFFLINE_ERROR_PREFIX);
-        if (isOffline) {
-          connectionState.connected = false;
-          connectionState.hostInstalled = true;
-          connectionState.lastStatus = null;
-          connectionState.offlineReason = 'NetShieldWin nicht gestartet';
-          scheduleReconnect();
-        }
-        resolve({
-          ok: false,
-          offline: isOffline,
-          payload: null,
-          error: isOffline ? 'NetShieldWin nicht gestartet' : errText,
-        });
-      },
-      reject: (err) => {
-        resolve({
-          ok: false,
-          offline: true,
-          payload: null,
-          error: err && err.message ? err.message : connectionState.offlineReason,
-        });
-      },
-    });
-
+    pendingRequests.set(id, { timer, resolve });
     try {
       port.postMessage({ id, command });
-    } catch (err) {
+    } catch {
       clearTimeout(timer);
       pendingRequests.delete(id);
       nativePort = null;
-      connectionState.connected = false;
-      connectionState.offlineReason =
-        err && err.message ? err.message : 'Verbindung zu NetShieldWin verloren';
       scheduleReconnect();
-      resolve({
-        ok: false,
-        offline: true,
-        payload: null,
-        error: connectionState.offlineReason,
-      });
+      resolve(null);
     }
   });
+
+  if (!response) {
+    connectionState.connected = false;
+    return { ok: false };
+  }
+  // Der Host hat geantwortet, ist also eingerichtet.
+  connectionState.hostInstalled = true;
+  if (response.ok) {
+    connectionState.connected = true;
+    reconnectDelayMs = MIN_RECONNECT_DELAY_MS;
+    return { ok: true, payload: response.payload };
+  }
+  if (String(response.error).startsWith(OFFLINE_ERROR_PREFIX)) {
+    connectionState.connected = false;
+    scheduleReconnect();
+    return { ok: false };
+  }
+  return { ok: false, error: response.error };
 }
 
 function extractDomainFromUrl(rawUrl) {
@@ -240,38 +181,22 @@ function formatBadgeCount(count) {
   return '9k+';
 }
 
+/** Zeichen statt Wörter, damit das Symbol in jeder Sprache passt. */
 async function applyBadge(tabId, status, domainStats) {
-  let text = '';
-  let bgColor = '#fa5252';
-  let textColor = '#ffffff';
-
-  if (!connectionState.connected) {
-    text = 'OFF';
-    bgColor = '#5c5f66';
-    textColor = '#ffffff';
-  } else if (status && status.mode && status.mode.state === 'paused') {
-    text = 'PAU';
-    bgColor = '#fab005';
-    textColor = '#1a1b1e';
-  } else if (status && status.mode && status.mode.state === 'stopped') {
-    text = 'AUS';
-    bgColor = '#5c5f66';
-    textColor = '#ffffff';
-  } else {
-    text = formatBadgeCount(domainStats ? domainStats.blocked_requests : 0);
-    bgColor = '#fa5252';
-    textColor = '#ffffff';
-  }
+  const state = connectionState.connected ? status?.mode?.state : 'offline';
+  const [text, color] = {
+    offline: ['!', '#565a80'],
+    paused: ['II', '#825204'],
+    stopped: ['×', '#565a80'],
+  }[state] ?? [formatBadgeCount(domainStats?.blocked_requests), '#5c5eb6'];
 
   const target = typeof tabId === 'number' ? { tabId } : {};
   try {
     await chrome.action.setBadgeText({ ...target, text });
-    await chrome.action.setBadgeBackgroundColor({ ...target, color: bgColor });
-    if (typeof chrome.action.setBadgeTextColor === 'function') {
-      await chrome.action.setBadgeTextColor({ ...target, color: textColor });
-    }
+    await chrome.action.setBadgeBackgroundColor({ ...target, color });
+    await chrome.action.setBadgeTextColor?.({ ...target, color: '#ffffff' });
   } catch {
-    // Tab kann zwischenzeitlich geschlossen worden sein — sicher ignorieren.
+    // Der Tab kann inzwischen geschlossen sein.
   }
 }
 
@@ -295,7 +220,6 @@ async function buildSnapshot(includeEvents) {
     return {
       connected: false,
       hostInstalled: connectionState.hostInstalled,
-      offlineReason: statusResp.error || connectionState.offlineReason,
       status: null,
       tabId,
       domain,
@@ -306,7 +230,6 @@ async function buildSnapshot(includeEvents) {
   }
 
   const status = statusResp.payload.data;
-  connectionState.lastStatus = status;
 
   let domainStats = null;
   let events = [];
@@ -337,7 +260,6 @@ async function buildSnapshot(includeEvents) {
   return {
     connected: true,
     hostInstalled: true,
-    offlineReason: '',
     status,
     tabId,
     domain,
@@ -403,7 +325,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       }
       case 'COMMAND': {
         if (!message.command || typeof message.command !== 'object') {
-          sendResponse({ ok: false, error: 'Ungültiges Kommando' });
+          sendResponse({ ok: false });
           break;
         }
         const cmdResp = await sendControlCommand(message.command);
@@ -449,15 +371,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         break;
       }
       default:
-        sendResponse({ ok: false, error: `Unbekannter Nachrichtentyp: ${message.type}` });
+        sendResponse({ ok: false });
         break;
     }
-  })().catch((err) => {
-    sendResponse({
-      ok: false,
-      error: err && err.message ? err.message : 'Interner Erweiterungsfehler',
-    });
-  });
+  })().catch((err) => sendResponse({ ok: false, error: err?.message }));
 
   return true;
 });

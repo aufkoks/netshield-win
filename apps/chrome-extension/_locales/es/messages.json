@@ -1,0 +1,110 @@
+{
+  "description": {
+    "message": "Controla NetShieldWin desde el navegador: pausa, publicidad por sitio y lo que se ha bloqueado."
+  },
+  "on": {
+    "message": "Todo limpio"
+  },
+  "onHint": {
+    "message": "La protección está activada"
+  },
+  "paused": {
+    "message": "Pequeña pausa"
+  },
+  "pausedHint": {
+    "message": "Todo pasa hasta las $1"
+  },
+  "off": {
+    "message": "Protección desactivada"
+  },
+  "offHint": {
+    "message": "Ahora mismo pasa la publicidad"
+  },
+  "protection": {
+    "message": "Protección"
+  },
+  "pause": {
+    "message": "Pausar 5 minutos"
+  },
+  "resume": {
+    "message": "Reanudar ahora"
+  },
+  "turnOn": {
+    "message": "Activar la protección"
+  },
+  "blocked": {
+    "message": "bloqueos en esta web"
+  },
+  "allowAds": {
+    "message": "Permitir publicidad aquí"
+  },
+  "leave": {
+    "message": "No tocar esta web"
+  },
+  "leaveHint": {
+    "message": "Ayuda si no carga bien"
+  },
+  "more": {
+    "message": "Más"
+  },
+  "blockSite": {
+    "message": "Bloquear esta web"
+  },
+  "cosmetic": {
+    "message": "Ocultar espacios vacíos"
+  },
+  "cosmeticOff": {
+    "message": "Desactivado en la aplicación"
+  },
+  "autoReload": {
+    "message": "Recargar tras los cambios"
+  },
+  "recent": {
+    "message": "Lo último en esta web"
+  },
+  "noRequests": {
+    "message": "Aún no hay solicitudes. Recarga la página."
+  },
+  "out_blocked": {
+    "message": "Bloqueado"
+  },
+  "out_allowed": {
+    "message": "Permitido"
+  },
+  "out_bypassed": {
+    "message": "Sin tocar"
+  },
+  "out_paused_allow": {
+    "message": "Pausa"
+  },
+  "out_error": {
+    "message": "Error"
+  },
+  "noSite": {
+    "message": "Ninguna web"
+  },
+  "noSiteHint": {
+    "message": "Abre una página web para controlarla aquí."
+  },
+  "offline": {
+    "message": "NetShieldWin no está en marcha"
+  },
+  "offlineHint": {
+    "message": "Inicia el programa en tu PC. La conexión volverá sola."
+  },
+  "notConnected": {
+    "message": "Aún sin conectar"
+  },
+  "notConnectedHint": {
+    "message": "Abre NetShieldWin, ve a Ajustes y haz clic en «Configurar» junto a «Extensión del navegador»."
+  },
+  "retry": {
+    "message": "Volver a conectar"
+  },
+  "failed": {
+    "message": "No ha funcionado. Inténtalo de nuevo."
+  },
+  "loading": {
+    "message": "Cargando"
+  }
+}

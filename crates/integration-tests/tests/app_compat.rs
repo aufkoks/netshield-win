@@ -327,7 +327,7 @@ fn controller(dir: &std::path::Path, mock: &Arc<InMemoryProxyManager>) -> Arc<Ru
 }
 
 #[tokio::test]
-async fn app_switches_and_exemptions_apply_live_and_survive_restart() {
+async fn exemptions_apply_live_and_survive_restart() {
     let dir = make_temp_dir("schalter");
     let mock = Arc::new(InMemoryProxyManager::disabled());
     let ctrl = controller(&dir, &mock);
@@ -347,17 +347,6 @@ async fn app_switches_and_exemptions_apply_live_and_survive_restart() {
     assert!(overrides().contains("*.escapefromtarkov.com"));
     assert!(has(&ctrl, "escapefromtarkov.com"));
 
-    ctrl.set_app_profile_enabled("tarkov", false).await.unwrap();
-    assert!(
-        !overrides().contains("escapefromtarkov"),
-        "wirkt ohne Neustart"
-    );
-    assert!(!has(&ctrl, "escapefromtarkov.com"));
-    assert!(ctrl
-        .set_app_profile_enabled("gibt-es-nicht", true)
-        .await
-        .is_err());
-
     // Eigene Ausnahmen lassen alle Standard-Ausnahmen unangetastet.
     ctrl.add_bypass_domain("Meine-Firma.example").await.unwrap();
     assert!(has(&ctrl, "meine-firma.example") && has(&ctrl, "discord.com"));
@@ -368,7 +357,7 @@ async fn app_switches_and_exemptions_apply_live_and_survive_restart() {
     drop(ctrl);
 
     let ctrl = controller(&dir, &mock);
-    assert!(!has(&ctrl, "discord.com") && !has(&ctrl, "escapefromtarkov.com"));
+    assert!(!has(&ctrl, "discord.com") && has(&ctrl, "escapefromtarkov.com"));
     assert!(has(&ctrl, "meine-firma.example"));
     ctrl.add_bypass_domain("discord.com").await.unwrap();
     ctrl.remove_bypass_domain("meine-firma.example")

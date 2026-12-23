@@ -6,19 +6,20 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type PropsWithChildren,
 } from "react";
 import { notifications } from "@mantine/notifications";
 import { desktopApi, isTauriRuntime } from "@/api/client";
+import { companyOf } from "@/components/companies";
+import { useI18n, type Texts } from "@/i18n";
 import type {
   AppConfig,
-  AppProfileState,
+  AppProfile,
   AppSettings,
   AppStatus,
   BypassEntry,
-  ChromeIntegrationStatus,
+  BrowserStatus,
   TrafficEvent,
 } from "@/types/contracts";
 
@@ -35,21 +36,20 @@ export interface Minute {
   passed: number;
 }
 
-type TrafficListener = (batch: TrafficEvent[]) => void;
-
 interface NetShield {
   status: AppStatus;
   config: AppConfig;
-  profiles: AppProfileState[];
+  profiles: AppProfile[];
   bypass: BypassEntry[];
   events: TrafficEvent[];
   history: Minute[];
+  /** Blockierte Anfragen je bekannter Firma, seit die Oberfläche läuft. */
+  companies: Map<string, number>;
   autostart: boolean;
-  chrome: ChromeIntegrationStatus;
+  browsers: BrowserStatus[];
   isPreview: boolean;
   /** Dateiname zu Programmname, aus dem App-Katalog. */
   programNames: Map<string, string>;
-  onTraffic: (listener: TrafficListener) => () => void;
   /** Führt eine Aktion aus, lädt den Zustand neu und meldet Erfolg oder Fehler. */
   run: (action: () => Promise<unknown>, done?: string) => Promise<boolean>;
   saveSettings: (patch: Partial<AppSettings>, done?: string) => Promise<boolean>;
@@ -72,21 +72,39 @@ function addToHistory(history: Minute[], batch: TrafficEvent[]): Minute[] {
   return [...minutes.values()].filter((m) => m.at > oldest).sort((a, b) => a.at - b.at);
 }
 
-type Loaded = Pick<NetShield, "status" | "config" | "profiles" | "bypass" | "autostart" | "chrome">;
+function addToCompanies(totals: Map<string, number>, batch: TrafficEvent[]): Map<string, number> {
+  const next = new Map(totals);
+  for (const ev of batch) {
+    const company = ev.disposition === "blocked" && companyOf(ev.host);
+    if (company) next.set(company, (next.get(company) ?? 0) + 1);
+  }
+  return next;
+}
+
+type Loaded = Pick<NetShield, "status" | "config" | "profiles" | "bypass" | "autostart" | "browsers">;
 
 async function load(): Promise<Loaded> {
-  const [status, config, profiles, bypass, autostart, chrome] = await Promise.all([
+  const [status, config, profiles, bypass, autostart, browsers] = await Promise.all([
     desktopApi.getStatus(),
     desktopApi.getConfig(),
     desktopApi.listAppProfiles(),
     desktopApi.listBypassEntries(),
     desktopApi.getAutostartEnabled(),
-    desktopApi.getChromeStatus(),
+    desktopApi.listBrowsers(),
   ]);
-  return { status, config, profiles, bypass, autostart, chrome };
+  return { status, config, profiles, bypass, autostart, browsers };
 }
 
 const text = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** Häufige Meldungen der Desktop-App in verständlichen Worten; alles andere bleibt, wie es ist. */
+function explain(message: string, t: Texts): string {
+  if (/nicht erreichbar/i.test(message)) return t.errors.offline;
+  if (/Root-CA|certutil|Zertifikat/i.test(message)) return t.errors.cert;
+  if (/nicht pausiert/i.test(message)) return t.errors.notPausable;
+  if (/Kein neueres Update/i.test(message)) return t.errors.noUpdate;
+  return message;
+}
 
 export function NetShieldProvider({
   children,
@@ -96,7 +114,8 @@ export function NetShieldProvider({
   const [error, setError] = useState<string | null>(null);
   const [events, setEvents] = useState<TrafficEvent[]>([]);
   const [history, setHistory] = useState<Minute[]>([]);
-  const listeners = useRef(new Set<TrafficListener>());
+  const [companies, setCompanies] = useState(new Map<string, number>());
+  const { t } = useI18n();
 
   const start = useCallback(async () => {
     setError(null);
@@ -104,6 +123,7 @@ export function NetShieldProvider({
       const [loaded, recent] = await Promise.all([load(), desktopApi.getRecentEvents(MAX_EVENTS)]);
       setData(loaded);
       setEvents(recent);
+      setCompanies(addToCompanies(new Map(), recent));
       // Ist der Speicher voll, fehlen in der ältesten Minute Einträge: lieber weglassen.
       const cut = recent.length >= MAX_EVENTS ? minuteOf(recent[recent.length - 1]) : 0;
       setHistory(addToHistory([], recent.filter((ev) => minuteOf(ev) > cut)));
@@ -135,7 +155,7 @@ export function NetShieldProvider({
       buffer = [];
       setEvents((prev) => [...batch.slice().reverse(), ...prev].slice(0, MAX_EVENTS));
       setHistory((prev) => addToHistory(prev, batch));
-      listeners.current.forEach((fn) => fn(batch));
+      setCompanies((prev) => addToCompanies(prev, batch));
     }, FLUSH_MS);
     const poll = setInterval(() => {
       void desktopApi.getStatus().then(patchStatus).catch(() => undefined);
@@ -152,14 +172,15 @@ export function NetShieldProvider({
     let ok = true;
     try {
       await action();
-      if (done) notifications.show({ message: done, color: "mint" });
+      if (done) notifications.show({ message: done, color: "mint", closeButtonProps: { "aria-label": t.close } });
     } catch (err) {
       ok = false;
       notifications.show({
-        title: "Das hat nicht geklappt",
-        message: text(err),
+        title: t.failed,
+        message: explain(text(err), t),
         color: "coral",
         autoClose: 9000,
+        closeButtonProps: { "aria-label": t.close },
       });
     }
     try {
@@ -168,7 +189,7 @@ export function NetShieldProvider({
       // Der nächste Status-Abruf holt den Stand nach.
     }
     return ok;
-  }, []);
+  }, [t]);
 
   const value = useMemo<NetShield | null>(() => {
     if (!data) return null;
@@ -176,12 +197,9 @@ export function NetShieldProvider({
       ...data,
       events,
       history,
+      companies,
       isPreview: !isTauriRuntime(),
       programNames: new Map(data.profiles.flatMap((p) => p.processes.map((exe) => [exe, p.name]))),
-      onTraffic: (listener) => {
-        listeners.current.add(listener);
-        return () => void listeners.current.delete(listener);
-      },
       run,
       saveSettings: (patch, done) =>
         run(
@@ -194,7 +212,7 @@ export function NetShieldProvider({
           done
         ),
     };
-  }, [data, events, history, run]);
+  }, [data, events, history, companies, run]);
 
   if (!value) return fallback(error, () => void start());
   return <Context.Provider value={value}>{children}</Context.Provider>;

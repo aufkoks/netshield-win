@@ -1,71 +1,29 @@
-# NetShieldWin — Chrome / Edge / Brave Erweiterung (Manifest V3)
+# NetShieldWin Browser-Erweiterung
 
-Leichtgewichtige Browser-Fernbedienung für **NetShieldWin** im Homarr Dark Mode Design (`#242424` / `#2e2e2e` / `#fa5252`).
+Fernbedienung für NetShieldWin im Browser: Schutz pausieren, Werbung pro Seite erlauben, Seiten in Ruhe lassen oder sperren und die letzten Anfragen ansehen. Ein Ordner für alle Browser (Manifest V3): Chrome, Edge, Brave, Opera, Vivaldi und Firefox ab Version 121.
 
-Die Erweiterung kommuniziert ausschließlich lokal per **Chrome Native Messaging** über `apps/native-messaging-host` mit der Windows Named Pipe `\\.\pipe\NetShieldWin-Control` (kein offener TCP-Port, keine Admin-Rechte nötig).
+Die Erweiterung spricht nur lokal mit der App: Browser ↔ `netshield-native-host.exe` (Native Messaging) ↔ Named Pipe `\\.\pipe\NetShieldWin-Control`. Es gibt keinen offenen Port und keine Admin-Rechte.
 
-> **Feste deterministische Extension-ID:** `fkhmbdcapnjahcnmigkbljfconapjbeb`
-> Durch den hinterlegten RSA-2048-Public-Key (`"key"`) in `manifest.json` erhält die lokal geladene Erweiterung in Chrome, Edge und Brave automatisch immer dieselbe ID — **kein manuelles ID-Kopieren erforderlich!**
+## Einrichten
 
-## Funktionsumfang
+In NetShieldWin **Einstellungen → Browser-Erweiterung → Einrichten** öffnen und den Browser wählen. Die App meldet sich unter `HKCU` beim Browser an, öffnet ihn samt diesem Ordner und zeigt die restlichen Schritte.
 
-- **Live-Badge am Erweiterungssymbol:** Zeigt die Anzahl blockierter Anfragen der aktuellen Domain (rot `#fa5252`), `PAU` (gelb) bei aktiver Pause, `AUS` bei deaktiviertem Schutz oder `OFF`, wenn NetShieldWin nicht läuft.
-- **Globale Steuerung:** Schutz Ein/Aus sowie **5 Min pausieren / Fortsetzen**.
-- **Domain-Kachel (Aktiver Tab):**
-  - Automatische Erkennung der aktuellen Tab-Domain inkl. Blockiert-/Erlaubt-/Bypass-Zähler.
-  - **Werbung auf dieser Seite erlauben** (`QuickAllowDomain` / `RemoveDomainRules`).
-  - **HTTPS-Bypass für diese Domain** (`AddBypassDomain` / `RemoveBypassDomain`).
-  - **Domain blockieren** (`QuickBlockDomain` / `RemoveDomainRules`).
-  - **Kosmetisches Filtern auf dieser Seite** (`SetDomainCosmeticDisabled`).
-  - Optionales **automatisches Tab-Neuladen** nach Regeländerungen.
-- **Kompaktes Mini-Log:** Die letzten 8 Anfragen der aktuellen Domain mit Status-Tag (`Block`, `OK`, `Bypass`, `Pause`, `CSS`).
-- **Twitch-Schutz (TTV-AB-Modul, auch ohne Desktop-App nutzbar):**
-  - `twitch-hook.js` (`MAIN`-World) + `twitch-bridge.js` (`ISOLATED`-World) auf `https://*.twitch.tv/*`.
-  - Erkennt SSAI-Werbemarker (`stitched-ad`, `amazon-adsystem`, `EXT-X-DATERANGE`, `preroll`/`midroll`) in `.m3u8`-Playlists (`fetch` & Player-`Worker`), fordert werbefreie Backup-Playlists über alternative `playerType`s (`embed` / `site` / `popout`) an und bereinigt Ad-Segmente ohne Purple Screen.
-  - Verhindert Player-Verkleinerung und Anti-Adblock-Popups, blendet optionale Promo-Banner per CSS aus und erfasst blockierte Ads, gesparte Zeit & Achievement-Badges im Popup (inkl. Reset-Button).
-  - Respektiert automatisch globale NetShieldWin-Pausen sowie eine `twitch.tv`-Whitelist-Regel.
+Für die Entwicklung ohne App: `cargo build --release` und `register-native-host.ps1` in `apps/native-messaging-host`.
 
----
+## Feste IDs
 
-## Schnellinstallation per Drag & Drop (ohne Admin-Rechte, ohne ID-Kopieren)
+| Browser | ID | Herkunft |
+|---|---|---|
+| Chromium | `fkhmbdcapnjahcnmigkbljfconapjbeb` | `key` in `manifest.json` |
+| Firefox | `erweiterung@netshieldwin.local` | `browser_specific_settings.gecko.id` |
 
-### 1. Native Messaging Host bauen & unter `HKCU` registrieren
+Beide stehen auch in `apps/desktop/src-tauri/src/browser_bridge.rs` und in `register-native-host.ps1`. Weicht eine davon ab, kann sich die Erweiterung nicht verbinden.
 
-```powershell
-Set-Location .\apps\native-messaging-host
-cargo build --release
+## Veröffentlichen
 
-# Registrierung für Chrome, Edge und Brave unter HKCU (nutzt automatisch die feste ID fkhmbdcapnjahcnmigkbljfconapjbeb)
-powershell -NoProfile -ExecutionPolicy Bypass -File .\register-native-host.ps1
-```
+- **Firefox:** Dauerhaft installieren lässt sich nur eine von Mozilla signierte Erweiterung. Mit einem Entwicklerkonto bei addons.mozilla.org: `npx web-ext sign --channel unlisted` in diesem Ordner ausführen und die `.xpi` als `packaging/netshieldwin-firefox.xpi` ablegen. `build-release.ps1` packt sie in den Installer, danach genügt Kunden ein Klick auf „Hinzufügen“.
+- **Chrome Web Store:** Der Store vergibt eine eigene ID, wenn der Eintrag nicht mit dem Schlüssel dieses Manifests angelegt wird. Dann `CHROMIUM_EXTENSION_ID` anpassen. Erst mit einem Store-Eintrag kann die App die Erweiterung selbst vormerken (`HKCU\Software\Google\Chrome\Extensions\<ID>` mit `update_url`), Kunden müssen sie dann nur noch bestätigen.
 
-*(Alternativ in der NetShieldWin Desktop-App unter **Einstellungen → Browser-Erweiterung** per 1-Klick-Assistent registrieren.)*
+## Texte
 
-Das Skript erstellt das Manifest `com.netshield.win.json` unter `%LOCALAPPDATA%\NetShieldWin\native-messaging\` und trägt die Registry-Pfade unter `HKCU:\Software\...\NativeMessagingHosts\com.netshield.win` ein. Für zukünftige Chrome-Web-Store-IDs kann der Standardwert jederzeit mit `-ExtensionId <ID>` überschrieben werden.
-
-### 2. Erweiterung per Drag & Drop im Browser laden
-
-1. Öffne im Browser die Erweiterungsseite:
-   - **Google Chrome:** `chrome://extensions`
-   - **Microsoft Edge:** `edge://extensions`
-   - **Brave:** `brave://extensions`
-2. Aktiviere oben rechts den **Entwicklermodus**.
-3. Ziehe den Ordner `apps\chrome-extension` einfach **per Drag & Drop** in das Browser-Fenster *(oder klicke auf **Entpackte Erweiterung laden** und wähle `apps\chrome-extension`)*.
-4. Fertig — die Erweiterung bekommt automatisch die feste ID `fkhmbdcapnjahcnmigkbljfconapjbeb` und verbindet sich sofort ohne weitere Konfiguration.
-
-### 3. NetShieldWin starten & prüfen
-
-1. Starte NetShieldWin (Desktop-App oder `cargo run -p cli-runner -- --port 8888 --no-sysproxy`).
-2. Klicke in der Browser-Toolbar auf das **NetShieldWin-Symbol** — oben rechts erscheint **Verbunden**.
-3. Ist NetShieldWin beendet, zeigt das Popup sauber **„NetShieldWin nicht gestartet“** statt abzustürzen.
-
----
-
-## Vorschau (`-WhatIf`) & Deregistrierung
-
-```powershell
-Set-Location .\apps\native-messaging-host
-powershell -NoProfile -ExecutionPolicy Bypass -File .\register-native-host.ps1 -WhatIf
-powershell -NoProfile -ExecutionPolicy Bypass -File .\unregister-native-host.ps1 -WhatIf
-powershell -NoProfile -ExecutionPolicy Bypass -File .\unregister-native-host.ps1
-```
+`_locales/{de,en,fr,es,pl,tr}/messages.json`. Die Sprache folgt dem Browser, sonst Englisch.

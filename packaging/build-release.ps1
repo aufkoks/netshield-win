@@ -218,9 +218,24 @@ if (-not $SkipDesktop) {
             -WorkingDirectory $DesktopUiDir `
             -Description 'Frontend-Build (Next.js Static Export -> ui/out)'
 
+        # Verbindungsprogramm und (falls vorhanden) die von Mozilla signierte Erweiterung mitliefern.
+        # Steht nicht in tauri.conf.json, weil Tauri sonst jeden Build ohne diese Dateien ablehnt.
+        $BundleResources = @{}
+        if (Test-Path -LiteralPath (Join-Path $NativeHostDir "target\$CargoProfileDir\netshield-native-host.exe")) {
+            $BundleResources["../../native-messaging-host/target/$CargoProfileDir/netshield-native-host.exe"] = 'netshield-native-host.exe'
+        } else {
+            Write-WarnLine 'netshield-native-host.exe fehlt - der Installer kann die Browser-Erweiterung nicht verbinden.'
+        }
+        if (Test-Path -LiteralPath (Join-Path $ScriptDir 'netshieldwin-firefox.xpi')) {
+            $BundleResources['../../../packaging/netshieldwin-firefox.xpi'] = 'netshieldwin-firefox.xpi'
+        }
+        $BundleConfig = Join-Path ([System.IO.Path]::GetTempPath()) 'netshieldwin-bundle.json'
+        $BundleJson = @{ bundle = @{ resources = $BundleResources } } | ConvertTo-Json -Depth 4
+        [System.IO.File]::WriteAllText($BundleConfig, $BundleJson, (New-Object System.Text.UTF8Encoding($false)))
+
         $HasCargoTauri = $null -ne (Get-Command 'cargo-tauri' -ErrorAction SilentlyContinue)
         if ($HasCargoTauri) {
-            $TauriArgs = @('tauri', 'build')
+            $TauriArgs = @('tauri', 'build', '--config', $BundleConfig)
             if (-not $IsRelease) {
                 $TauriArgs += '--debug'
             }
@@ -230,7 +245,7 @@ if (-not $SkipDesktop) {
                 -WorkingDirectory $DesktopTauriDir `
                 -Description 'Tauri Bundle Build via cargo tauri (NSIS/MSI)'
         } else {
-            $TauriArgs = @('--yes', '@tauri-apps/cli@2', 'build')
+            $TauriArgs = @('--yes', '@tauri-apps/cli@2', 'build', '--config', $BundleConfig)
             if (-not $IsRelease) {
                 $TauriArgs += '--debug'
             }

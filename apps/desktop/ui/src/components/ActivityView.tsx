@@ -1,106 +1,130 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { Badge, Button, Drawer, Group, SegmentedControl, Stack, Text, TextInput, Title, UnstyledButton } from "@mantine/core";
-import { IconBan, IconCheck, IconFeather, IconPlayerPause, IconPlayerPlay, IconSearch } from "@tabler/icons-react";
+import { useMemo, useState } from "react";
+import { Button, Drawer, SegmentedControl, Stack, Text, TextInput, Title, UnstyledButton } from "@mantine/core";
+import {
+  IconAlertTriangle,
+  IconArrowRight,
+  IconBan,
+  IconCheck,
+  IconPlayerPause,
+  IconPlayerPlay,
+  IconSearch,
+  type Icon,
+} from "@tabler/icons-react";
 import { desktopApi } from "@/api/client";
-import { num, OUTCOME, programName, reason, time } from "@/components/format";
+import { programName, reason } from "@/components/format";
 import { useNetShield } from "@/components/NetShieldProvider";
-import { Empty, PageHead } from "@/components/ui";
+import { Card, Empty, PageHead } from "@/components/ui";
+import { useI18n } from "@/i18n";
 import type { TrafficDisposition, TrafficEvent } from "@/types/contracts";
 import classes from "./ActivityView.module.css";
 
-const FILTERS: { value: string; label: string; shows: TrafficDisposition[] }[] = [
-  { value: "all", label: "Alle", shows: [] },
-  { value: "blocked", label: "Abgefangen", shows: ["blocked"] },
-  { value: "allowed", label: "Durchgelassen", shows: ["allowed", "paused_allow"] },
-  { value: "bypassed", label: "Nicht angetastet", shows: ["bypassed"] },
-  { value: "error", label: "Fehler", shows: ["error"] },
-];
+const FILTERS: Record<string, TrafficDisposition[]> = {
+  all: ["blocked", "allowed", "paused_allow", "bypassed", "error"],
+  blocked: ["blocked"],
+  allowed: ["allowed", "paused_allow"],
+  bypassed: ["bypassed"],
+  error: ["error"],
+};
+const ICONS: Record<TrafficDisposition, Icon> = {
+  blocked: IconBan,
+  allowed: IconCheck,
+  paused_allow: IconPlayerPause,
+  bypassed: IconArrowRight,
+  error: IconAlertTriangle,
+};
 const VISIBLE = 150;
 
-function Activity() {
+function Outcome({ value }: { value: TrafficDisposition }) {
+  const { t } = useI18n();
+  const OutcomeIcon = ICONS[value];
+  return (
+    <span className={classes.outcome} data-outcome={value}>
+      <OutcomeIcon size={18} stroke={2.1} aria-hidden />
+      {t.outcome[value]}
+    </span>
+  );
+}
+
+export function ActivityView() {
   const { events: live, config, programNames, run } = useNetShield();
-  const params = useSearchParams().get("q") ?? "";
-  const [query, setQuery] = useState(params);
+  const { t, num, time } = useI18n();
+  const a = t.activity;
+  const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [frozen, setFrozen] = useState<TrafficEvent[] | null>(null);
   const [open, setOpen] = useState<TrafficEvent | null>(null);
-  useEffect(() => setQuery(params), [params]);
 
   const events = frozen ?? live;
+  const program = (ev: TrafficEvent) => programName(ev.process, programNames) ?? a.unknown;
   const found = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const { shows } = FILTERS.find((f) => f.value === filter)!;
     return events.filter(
       (ev) =>
-        (!shows.length || shows.includes(ev.disposition)) &&
+        FILTERS[filter].includes(ev.disposition) &&
         (!needle ||
           ev.url.toLowerCase().includes(needle) ||
-          programName(ev.process, programNames).toLowerCase().includes(needle))
+          programName(ev.process, programNames)?.toLowerCase().includes(needle))
     );
   }, [events, query, filter, programNames]);
 
-  const act = async (action: (host: string) => Promise<unknown>, done: string) => {
-    if (open && (await run(() => action(open.host), `${open.host} ${done}`))) setOpen(null);
+  const act = async (action: (host: string) => Promise<unknown>, done: (host: string) => string) => {
+    if (open && (await run(() => action(open.host), done(open.host)))) setOpen(null);
   };
 
   return (
     <>
       <PageHead
-        title="Aktivität"
+        title={t.nav.activity}
         action={
           <Button
-            variant={frozen ? "filled" : "default"}
-            leftSection={frozen ? <IconPlayerPlay size={18} /> : <IconPlayerPause size={18} />}
+            leftSection={frozen ? <IconPlayerPlay size={19} /> : <IconPlayerPause size={19} />}
             onClick={() => setFrozen(frozen ? null : live)}
           >
-            {frozen ? "Weiterlaufen lassen" : "Liste anhalten"}
+            {frozen ? a.unfreeze : a.freeze}
           </Button>
         }
       >
-        Die letzten Anfragen deines PCs. Nichts davon verlässt den Rechner, und nach einem Neustart ist die
-        Liste leer.
+        {a.intro}
       </PageHead>
-      <Group gap={12} mb={16}>
+      <div className={classes.filter}>
         <TextInput
-          flex="1 1 240px"
           value={query}
           onChange={(e) => setQuery(e.currentTarget.value)}
-          placeholder="Adresse oder Programm suchen"
-          aria-label="Aktivität durchsuchen"
-          leftSection={<IconSearch size={18} />}
+          placeholder={a.search}
+          aria-label={a.search}
+          leftSection={<IconSearch size={19} />}
         />
         <SegmentedControl
           value={filter}
           onChange={setFilter}
-          data={FILTERS.map(({ value, label }) => ({ value, label }))}
-          aria-label="Nach Ergebnis filtern"
+          aria-label={a.filter}
+          data={[
+            { value: "all", label: a.all },
+            { value: "blocked", label: t.outcome.blocked },
+            { value: "allowed", label: t.outcome.allowed },
+            { value: "bypassed", label: t.outcome.bypassed },
+            { value: "error", label: t.outcome.error },
+          ]}
         />
-      </Group>
-      <div className={classes.list}>
+      </div>
+      <Card className={classes.list}>
         {found.slice(0, VISIBLE).map((ev) => (
           <UnstyledButton key={ev.id} className={classes.item} onClick={() => setOpen(ev)}>
-            <span className={classes.time}>{time(ev.timestamp, true)}</span>
+            <span className={classes.quiet}>{time(ev.timestamp, true)}</span>
             <span className={classes.host}>{ev.host}</span>
-            <span className={classes.program}>{programName(ev.process, programNames)}</span>
-            <Badge variant="light" color={OUTCOME[ev.disposition].color} tt="none" className={classes.badge}>
-              {OUTCOME[ev.disposition].label}
-            </Badge>
+            <span className={classes.quiet}>{program(ev)}</span>
+            <Outcome value={ev.disposition} />
           </UnstyledButton>
         ))}
         {!found.length && (
-          <Empty title={events.length ? "Kein Treffer" : "Noch keine Anfragen"}>
-            {events.length
-              ? "Ändere den Suchbegriff oder zeige wieder alle Ergebnisse an."
-              : "Öffne eine Webseite. Jede Anfrage erscheint sofort hier."}
-          </Empty>
+          <Empty title={events.length ? a.noMatch : a.empty}>{events.length ? a.noMatchHint : a.emptyHint}</Empty>
         )}
-      </div>
+      </Card>
       {found.length > VISIBLE && (
-        <Text size="sm" c="dimmed" mt={12}>
-          Die neuesten {VISIBLE} von {num(found.length)} Treffern. Suche genauer, um ältere zu finden.
+        <Text size="sm" c="dimmed" mt={12} mx={6}>
+          {a.more(num(VISIBLE), num(found.length))}
         </Text>
       )}
 
@@ -108,77 +132,63 @@ function Activity() {
         opened={!!open}
         onClose={() => setOpen(null)}
         position="right"
-        title={<Title order={2}>Anfrage im Detail</Title>}
+        closeButtonProps={{ "aria-label": t.close }}
+        title={<Title order={2}>{a.details}</Title>}
       >
         {open && (
           <Stack gap="lg">
             <div>
-              <Text fw={650} size="lg" className={classes.wrap}>
+              <Text fw={700} size="lg" className={classes.wrap}>
                 {open.host}
               </Text>
-              <Text mt={4}>{reason(open, config.filter_lists)}</Text>
+              <Text mt={4}>{reason(open, config.filter_lists, t.reason)}</Text>
             </div>
             <dl className={classes.facts}>
-              <dt>Ergebnis</dt>
-              <dd>{OUTCOME[open.disposition].label}</dd>
-              <dt>Programm</dt>
+              <dt>{a.result}</dt>
               <dd>
-                {programName(open.process, programNames)}
-                {open.process && programName(open.process, programNames) !== open.process && ` (${open.process})`}
+                <Outcome value={open.disposition} />
               </dd>
-              <dt>Uhrzeit</dt>
+              <dt>{a.program}</dt>
+              <dd className={classes.wrap}>
+                {program(open)}
+                {open.process && program(open) !== open.process && ` (${open.process})`}
+              </dd>
+              <dt>{t.home.time}</dt>
               <dd>{time(open.timestamp, true)}</dd>
-              <dt>Ganze Adresse</dt>
+              <dt>{a.fullUrl}</dt>
               <dd className={classes.wrap}>{open.url}</dd>
               {open.disposition === "blocked" && open.matched_rule && (
                 <>
-                  <dt>Filterregel</dt>
+                  <dt>{a.rule}</dt>
                   <dd className={classes.wrap}>{open.matched_rule}</dd>
                 </>
               )}
             </dl>
             <Stack gap={8}>
-              <Text fw={600}>Künftig bei dieser Adresse</Text>
-              <Button
-                variant="default"
-                justify="flex-start"
-                leftSection={<IconCheck size={18} />}
-                onClick={() => act(desktopApi.allowDomain, "ist jetzt erlaubt")}
-              >
-                Immer erlauben
-              </Button>
-              <Button
-                variant="default"
-                justify="flex-start"
-                leftSection={<IconBan size={18} />}
-                onClick={() => act(desktopApi.blockDomain, "ist jetzt gesperrt")}
-              >
-                Immer sperren
-              </Button>
-              <Button
-                variant="default"
-                justify="flex-start"
-                leftSection={<IconFeather size={18} />}
-                onClick={() => act(desktopApi.addBypassDomain, "wird nicht mehr angetastet")}
-              >
-                Nicht antasten
-              </Button>
+              <Text fw={650}>{a.future}</Text>
+              {(
+                [
+                  [IconCheck, a.allow, desktopApi.allowDomain, t.rules.allowed],
+                  [IconBan, a.block, desktopApi.blockDomain, t.rules.blocked],
+                  [IconArrowRight, t.rules.leave, desktopApi.addBypassDomain, t.rules.left],
+                ] as const
+              ).map(([ActionIcon, label, action, done]) => (
+                <Button
+                  key={label}
+                  justify="flex-start"
+                  leftSection={<ActionIcon size={19} />}
+                  onClick={() => act(action, done)}
+                >
+                  {label}
+                </Button>
+              ))}
               <Text size="sm" c="dimmed">
-                „Nicht antasten“ hilft, wenn eine Seite oder ein Programm nicht richtig lädt. Es gilt ab der
-                nächsten Verbindung.
+                {a.leaveHint}
               </Text>
             </Stack>
           </Stack>
         )}
       </Drawer>
     </>
-  );
-}
-
-export function ActivityView() {
-  return (
-    <Suspense>
-      <Activity />
-    </Suspense>
   );
 }

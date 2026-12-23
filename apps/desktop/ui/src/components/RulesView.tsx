@@ -1,242 +1,194 @@
 "use client";
 
 import { useState } from "react";
-import { ActionIcon, Badge, Button, Code, Radio, Switch, TextInput } from "@mantine/core";
-import { IconTrash } from "@tabler/icons-react";
+import { ActionIcon, Button, SegmentedControl, Switch, TextInput, Title } from "@mantine/core";
+import { IconArrowRight, IconBan, IconCheck, IconCode, IconPlus, IconTrash, type Icon } from "@tabler/icons-react";
 import { desktopApi } from "@/api/client";
 import { cleanDomain, isDomain } from "@/components/format";
 import { useNetShield } from "@/components/NetShieldProvider";
-import { Empty, PageHead, Row, Rows, Section } from "@/components/ui";
+import { Card, Empty, More, PageHead, Row, Section } from "@/components/ui";
+import { useI18n } from "@/i18n";
 import type { UserRule, UserRuleKind } from "@/types/contracts";
 import classes from "./RulesView.module.css";
 
-const CHOICES = {
-  allow: {
-    label: "Erlauben",
-    hint: "Werbung auf dieser Seite zulassen",
-    action: desktopApi.allowDomain,
-    done: "ist jetzt erlaubt",
-  },
-  block: {
-    label: "Sperren",
-    hint: "Nichts von dieser Adresse laden",
-    action: desktopApi.blockDomain,
-    done: "ist jetzt gesperrt",
-  },
-  bypass: {
-    label: "Nicht antasten",
-    hint: "Wenn eine Seite oder ein Programm nicht lädt",
-    action: desktopApi.addBypassDomain,
-    done: "wird nicht mehr angetastet",
-  },
-};
-type Choice = keyof typeof CHOICES;
-
-const KIND: Record<UserRuleKind, { label: string; color: string }> = {
-  allow_domain: { label: "Erlaubt", color: "mint" },
-  block_domain: { label: "Gesperrt", color: "coral" },
-  custom_adblock: { label: "Filterregel", color: "iris" },
-  disable_cosmetic_domain: { label: "Leere Werbeflächen bleiben", color: "gray" },
+const KIND_ICONS: Record<UserRuleKind, Icon> = {
+  allow_domain: IconCheck,
+  block_domain: IconBan,
+  custom_adblock: IconCode,
+  disable_cosmetic_domain: IconCheck,
 };
 
 function AddRule() {
   const { run } = useNetShield();
+  const { t } = useI18n();
   const [value, setValue] = useState("");
-  const [choice, setChoice] = useState<Choice>("allow");
+  const [choice, setChoice] = useState<"allow" | "block" | "leave">("allow");
   const [error, setError] = useState<string | null>(null);
+  const { hint, action, done } = {
+    allow: { hint: t.rules.allowHint, action: desktopApi.allowDomain, done: t.rules.allowed },
+    block: { hint: t.rules.blockHint, action: desktopApi.blockDomain, done: t.rules.blocked },
+    leave: { hint: t.rules.leaveHint, action: desktopApi.addBypassDomain, done: t.rules.left },
+  }[choice];
 
   return (
-    <form
-      className={classes.add}
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const domain = cleanDomain(value);
-        if (!isDomain(domain)) {
-          setError("Gib eine Adresse wie beispiel.de ein.");
-          return;
-        }
-        const { action, done } = CHOICES[choice];
-        if (await run(() => action(domain), `${domain} ${done}`)) setValue("");
-      }}
-    >
-      <Radio.Group value={choice} onChange={(v) => setChoice(v as Choice)} label="Was soll passieren?">
-        <div className={classes.choices}>
-          {Object.entries(CHOICES).map(([id, { label, hint }]) => (
-            <Radio.Card key={id} value={id} className={classes.choice}>
-              <Radio.Indicator />
-              <span>
-                <strong>{label}</strong>
-                <small>{hint}</small>
-              </span>
-            </Radio.Card>
-          ))}
+    <Card className={classes.add}>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const domain = cleanDomain(value);
+          if (!isDomain(domain)) setError(t.rules.invalid);
+          else if (await run(() => action(domain), done(domain))) setValue("");
+        }}
+      >
+        <div className={classes.top}>
+          <Title order={2}>{t.rules.new}</Title>
+          <SegmentedControl
+            value={choice}
+            onChange={(v) => setChoice(v as typeof choice)}
+            aria-label={t.rules.what}
+            data={[
+              { value: "allow", label: t.rules.allow },
+              { value: "block", label: t.rules.block },
+              { value: "leave", label: t.rules.leave },
+            ]}
+          />
         </div>
-      </Radio.Group>
-      <div className={classes.line}>
-        <TextInput
-          label="Adresse"
-          description="Gilt auch für alle Unteradressen."
-          placeholder="beispiel.de"
-          value={value}
-          error={error}
-          onChange={(e) => {
-            setValue(e.currentTarget.value);
-            setError(null);
-          }}
-        />
-        <Button type="submit">Regel anlegen</Button>
-      </div>
-    </form>
+        <div className={classes.line}>
+          <TextInput
+            aria-label={t.rules.address}
+            placeholder={t.rules.example}
+            value={value}
+            error={error}
+            onChange={(e) => {
+              setValue(e.currentTarget.value);
+              setError(null);
+            }}
+          />
+          <Button type="submit" size="lg" leftSection={<IconPlus size={19} />}>
+            {t.rules.add}
+          </Button>
+        </div>
+        <p>{hint}</p>
+      </form>
+    </Card>
   );
 }
 
 function ExpertRule({ save }: { save: (rule: string) => Promise<boolean> }) {
+  const { t } = useI18n();
   const [value, setValue] = useState("");
   return (
     <form
-      className={classes.add}
+      className={classes.expert}
       onSubmit={async (e) => {
         e.preventDefault();
         if (value.trim() && (await save(value.trim()))) setValue("");
       }}
     >
-      <div className={classes.line}>
-        <TextInput
-          label="Filterregel im Adblock-Format"
-          description={
-            <>
-              Zum Beispiel <Code>||werbung.de^</Code> oder <Code>seite.de##.werbebanner</Code>
-            </>
-          }
-          value={value}
-          onChange={(e) => setValue(e.currentTarget.value)}
-        />
-        <Button type="submit" variant="default" disabled={!value.trim()}>
-          Filterregel anlegen
-        </Button>
-      </div>
+      <TextInput
+        label={t.rules.expertLabel}
+        description={t.rules.expertExample}
+        value={value}
+        onChange={(e) => setValue(e.currentTarget.value)}
+      />
+      <Button type="submit" disabled={!value.trim()}>
+        {t.rules.add}
+      </Button>
     </form>
   );
 }
 
 export function RulesView() {
   const { config, bypass, run } = useNetShield();
+  const { t } = useI18n();
   const rules = config.user_rules;
   const own = bypass.filter((b) => !b.builtin && b.category !== "auto_pinning_fallback");
   const learned = bypass.filter((b) => b.category === "auto_pinning_fallback");
   const switchedOff = bypass.filter((b) => b.builtin && !b.enabled);
-
   const save = (next: UserRule[], done?: string) => run(() => desktopApi.setUserRules(next), done);
 
-  return (
-    <>
-      <PageHead title="Eigene Regeln">
-        Bestimme selbst, was mit einer Adresse passiert. Deine Regeln haben Vorrang vor allen Filterlisten.
-      </PageHead>
-      <Section title="Neue Regel">
-        <AddRule />
-      </Section>
+  const remove = (value: string, action: () => void) => (
+    <ActionIcon variant="subtle" color="gray" size={44} aria-label={t.rules.remove(value)} onClick={action}>
+      <IconTrash size={21} />
+    </ActionIcon>
+  );
 
-      <Section title="Deine Regeln">
-        <Rows>
-          {rules.map((rule) => (
-            <Row key={rule.id} title={rule.value} hint={rule.note}>
-              <Badge variant="light" color={KIND[rule.kind].color} tt="none" size="lg">
-                {KIND[rule.kind].label}
-              </Badge>
+  return (
+    <div className={classes.page}>
+      <PageHead title={t.nav.rules}>{t.rules.intro}</PageHead>
+      <AddRule />
+
+      <Section title={t.rules.yours}>
+        {rules.map((rule) => {
+          const KindIcon = KIND_ICONS[rule.kind];
+          return (
+            <Row
+              key={rule.id}
+              title={rule.value}
+              hint={t.rules.kind[rule.kind]}
+              icon={<KindIcon size={24} stroke={1.8} aria-hidden />}
+            >
               <Switch
                 checked={rule.enabled}
-                aria-label={`Regel für ${rule.value} verwenden`}
+                aria-label={t.rules.use(rule.value)}
                 onChange={(e) => {
                   const enabled = e.currentTarget.checked;
                   void save(rules.map((r) => (r.id === rule.id ? { ...r, enabled } : r)));
                 }}
               />
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size={44}
-                aria-label={`Regel für ${rule.value} löschen`}
-                onClick={() => save(rules.filter((r) => r.id !== rule.id), "Regel gelöscht")}
-              >
-                <IconTrash size={18} />
-              </ActionIcon>
+              {remove(rule.value, () => save(rules.filter((r) => r.id !== rule.id), t.rules.removed))}
             </Row>
-          ))}
-          {own.map((entry) => (
-            <Row key={entry.pattern} title={entry.pattern}>
-              <Badge variant="light" color="gray" tt="none" size="lg">
-                Nicht angetastet
-              </Badge>
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size={44}
-                aria-label={`Ausnahme für ${entry.pattern} löschen`}
-                onClick={() => run(() => desktopApi.removeBypassDomain(entry.pattern), "Ausnahme gelöscht")}
-              >
-                <IconTrash size={18} />
-              </ActionIcon>
-            </Row>
-          ))}
-          {!rules.length && !own.length && (
-            <Empty title="Noch keine Regeln">
-              Lege oben eine an oder tippe unter „Aktivität“ auf eine Anfrage.
-            </Empty>
-          )}
-        </Rows>
+          );
+        })}
+        {own.map((entry) => (
+          <Row
+            key={entry.pattern}
+            title={entry.pattern}
+            hint={t.rules.leftKind}
+            icon={<IconArrowRight size={24} stroke={1.8} aria-hidden />}
+          >
+            {remove(entry.pattern, () => run(() => desktopApi.removeBypassDomain(entry.pattern), t.rules.removed))}
+          </Row>
+        ))}
+        {!rules.length && !own.length && <Empty title={t.rules.empty}>{t.rules.emptyHint}</Empty>}
       </Section>
 
       {learned.length > 0 && (
-        <Section
-          title="Automatisch erkannt"
-          hint="Diese Adressen lehnen unser Zertifikat ab. NetShieldWin prüft deshalb nur noch die Adresse, bis zum nächsten Neustart."
-        >
-          <Rows>
-            {learned.map((entry) => (
-              <Row key={entry.pattern} title={entry.pattern}>
-                <Button
-                  variant="default"
-                  onClick={() => run(() => desktopApi.removeBypassDomain(entry.pattern), `${entry.pattern} wird wieder geprüft`)}
-                >
-                  Wieder prüfen
-                </Button>
-              </Row>
-            ))}
-          </Rows>
+        <Section title={t.rules.learned} hint={t.rules.learnedHint}>
+          {learned.map((entry) => (
+            <Row key={entry.pattern} title={entry.pattern}>
+              <Button onClick={() => run(() => desktopApi.removeBypassDomain(entry.pattern), t.rules.done)}>
+                {t.rules.recheck}
+              </Button>
+            </Row>
+          ))}
         </Section>
       )}
 
       {switchedOff.length > 0 && (
-        <Section
-          title="Abgeschaltete Standard-Ausnahmen"
-          hint="NetShieldWin würde diese Adressen normalerweise in Ruhe lassen."
-        >
-          <Rows>
-            {switchedOff.map((entry) => (
-              <Row key={entry.pattern} title={entry.pattern}>
-                <Button
-                  variant="default"
-                  onClick={() => run(() => desktopApi.addBypassDomain(entry.pattern), `${entry.pattern} wird wieder in Ruhe gelassen`)}
-                >
-                  Wiederherstellen
-                </Button>
-              </Row>
-            ))}
-          </Rows>
+        <Section title={t.rules.off} hint={t.rules.offHint}>
+          {switchedOff.map((entry) => (
+            <Row key={entry.pattern} title={entry.pattern}>
+              <Button onClick={() => run(() => desktopApi.addBypassDomain(entry.pattern), t.rules.done)}>
+                {t.rules.restore}
+              </Button>
+            </Row>
+          ))}
         </Section>
       )}
 
-      <Section title="Für Fortgeschrittene">
-        <ExpertRule
-          save={(value) =>
-            save(
-              [...rules, { id: crypto.randomUUID(), kind: "custom_adblock", value, enabled: true, note: null }],
-              "Filterregel angelegt"
-            )
-          }
-        />
-      </Section>
-    </>
+      <Card>
+        <More title={t.rules.expert} hint={t.rules.expertHint}>
+          <ExpertRule
+            save={(value) =>
+              save(
+                [...rules, { id: crypto.randomUUID(), kind: "custom_adblock", value, enabled: true, note: null }],
+                t.settings.saved
+              )
+            }
+          />
+        </More>
+      </Card>
+    </div>
   );
 }
