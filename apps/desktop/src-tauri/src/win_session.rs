@@ -35,13 +35,13 @@ impl WindowsSessionWatcher {
         let (tx, rx) = std::sync::mpsc::channel::<Result<usize, String>>();
 
         let handle = thread::Builder::new()
-            .name("netshield-win-session-watcher".to_string())
+            .name("nopane-session-watcher".to_string())
             .spawn(move || {
-                let class_name: Vec<u16> = OsStr::new("NetShieldWinSessionWatcherClass")
+                let class_name: Vec<u16> = OsStr::new("NopaneSessionWatcherClass")
                     .encode_wide()
                     .chain(std::iter::once(0))
                     .collect();
-                let window_title: Vec<u16> = OsStr::new("NetShieldWinSessionWatcher")
+                let window_title: Vec<u16> = OsStr::new("NopaneSessionWatcher")
                     .encode_wide()
                     .chain(std::iter::once(0))
                     .collect();

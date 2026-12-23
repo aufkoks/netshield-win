@@ -1,7 +1,7 @@
 //! Chrome Native Messaging Host für Nopane.
 //!
 //! Übersetzt das Chrome-Native-Messaging-Protokoll (4-Byte Little-Endian Länge + UTF-8 JSON über
-//! `stdin`/`stdout`) auf die lokale Windows Named Pipe (`\\.\pipe\NetShieldWin-Control`,
+//! `stdin`/`stdout`) auf die lokale Windows Named Pipe (`\\.\pipe\Nopane-Control`,
 //! zeilenbegrenztes UTF-8 JSON gemäß `contracts::ipc`).
 
 use std::io;
@@ -14,14 +14,14 @@ use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
 use tokio::time::{sleep, timeout};
 
 /// Umgebungsvariable zum Überschreiben des Named-Pipe-Namens (z. B. für isolierte Tests).
-pub const PIPE_ENV_VAR: &str = "NETSHIELD_PIPE";
+pub const PIPE_ENV_VAR: &str = "NOPANE_PIPE";
 
 /// Deterministische 32-stellige Chromium-Extension-ID, abgeleitet aus dem RSA-2048-Public-Key
 /// (`"key"`) in `apps/chrome-extension/manifest.json`.
 pub const DEFAULT_EXTENSION_ID: &str = "fkhmbdcapnjahcnmigkbljfconapjbeb";
 
 /// Maschinenlesbares Fehlerpräfix für die Chrome-Extension, wenn Nopane nicht läuft.
-pub const OFFLINE_ERROR_PREFIX: &str = "NETSHIELD_OFFLINE:";
+pub const OFFLINE_ERROR_PREFIX: &str = "NOPANE_OFFLINE:";
 
 /// Standard-Timeout für eine einzelne Anfrage über die Named Pipe.
 const PIPE_IO_TIMEOUT: Duration = Duration::from_secs(10);
@@ -61,7 +61,7 @@ impl From<io::Error> for FramingError {
     }
 }
 
-/// Bestimmt den Ziel-Pipe-Namen aus `NETSHIELD_PIPE` oder fällt auf `DEFAULT_CONTROL_PIPE_NAME` zurück.
+/// Bestimmt den Ziel-Pipe-Namen aus `NOPANE_PIPE` oder fällt auf `DEFAULT_CONTROL_PIPE_NAME` zurück.
 pub fn resolve_pipe_name() -> String {
     match std::env::var(PIPE_ENV_VAR) {
         Ok(val) if !val.trim().is_empty() => val.trim().to_string(),
@@ -143,7 +143,7 @@ pub async fn write_native_response<W: AsyncWrite + Unpin>(
     write_native_message(writer, &encoded, MAX_IPC_FRAME_BYTES).await
 }
 
-/// Client-Verbindung zur lokalen NetShieldWin-Control-Named-Pipe mit automatischer Wiederverbindung.
+/// Client-Verbindung zur lokalen Nopane-Control-Named-Pipe mit automatischer Wiederverbindung.
 pub struct PipeForwarder {
     pipe_name: String,
     connection: Option<BufReader<NamedPipeClient>>,
@@ -415,7 +415,7 @@ mod tests {
     use uuid::Uuid;
 
     fn unique_test_pipe() -> String {
-        format!(r"\\.\pipe\NetShieldWin-Test-{}", Uuid::new_v4())
+        format!(r"\\.\pipe\Nopane-Test-{}", Uuid::new_v4())
     }
 
     async fn spawn_mock_pipe_server(pipe_name: String) -> tokio::task::JoinHandle<()> {

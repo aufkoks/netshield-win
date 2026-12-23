@@ -2,18 +2,18 @@
 .SYNOPSIS
     Registriert den Nopane Chrome Native Messaging Host unter HKCU (ohne Admin-Rechte).
 .DESCRIPTION
-    Erzeugt das Native-Messaging-Manifest (com.netshield.win.json) mit dem Pfad zur gebauten
-    netshield-native-host.exe und traegt die Registrierung unter HKCU fuer Google Chrome,
+    Erzeugt das Native-Messaging-Manifest (com.nopane.win.json) mit dem Pfad zur gebauten
+    nopane-native-host.exe und traegt die Registrierung unter HKCU fuer Google Chrome,
     Microsoft Edge, Brave und Firefox ein (Opera und Vivaldi nutzen den Eintrag von Chrome). Erfordert keine Administratorrechte und unterstuetzt -WhatIf.
 .PARAMETER ExtensionId
     Die 32-stellige Chrome/Chromium-Erweiterungs-ID (Kleinbuchstaben a-p).
     Standardmaessig wird die deterministische Nopane-ID aus apps/chrome-extension/manifest.json
     verwendet (fkhmbdcapnjahcnmigkbljfconapjbeb); fuer spaetere Web-Store-IDs per -ExtensionId ueberschreibbar.
 .PARAMETER HostExePath
-    Optionaler Pfad zur netshield-native-host.exe. Standardmaessig wird automatisch in
+    Optionaler Pfad zur nopane-native-host.exe. Standardmaessig wird automatisch in
     target\release und target\debug gesucht.
 .PARAMETER ManifestDir
-    Zielverzeichnis fuer com.netshield.win.json. Standard: %LOCALAPPDATA%\NetShieldWin\native-messaging.
+    Zielverzeichnis fuer com.nopane.win.json. Standard: %LOCALAPPDATA%\Nopane\data\native-messaging.
 .PARAMETER Browsers
     Browser-Ziele fuer die HKCU-Registrierung. Standard: Chrome, Edge, Brave, Firefox.
 .EXAMPLE
@@ -33,7 +33,7 @@ param(
     [string]$HostExePath,
 
     [Parameter(Mandatory = $false)]
-    [string]$ManifestDir = (Join-Path $env:LOCALAPPDATA 'NetShieldWin\native-messaging'),
+    [string]$ManifestDir = (Join-Path $env:LOCALAPPDATA 'Nopane\data\native-messaging'),
 
     [Parameter(Mandatory = $false)]
     [ValidateSet('Chrome', 'Edge', 'Brave', 'Firefox')]
@@ -43,14 +43,14 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$HostName = 'com.netshield.win'
+$HostName = 'com.nopane.win'
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 if ([string]::IsNullOrWhiteSpace($HostExePath)) {
     $Candidates = @(
-        (Join-Path $ScriptDir 'target\release\netshield-native-host.exe'),
-        (Join-Path $ScriptDir 'target\debug\netshield-native-host.exe'),
-        (Join-Path $ScriptDir 'netshield-native-host.exe')
+        (Join-Path $ScriptDir 'target\release\nopane-native-host.exe'),
+        (Join-Path $ScriptDir 'target\debug\nopane-native-host.exe'),
+        (Join-Path $ScriptDir 'nopane-native-host.exe')
     )
     foreach ($Candidate in $Candidates) {
         if (Test-Path -LiteralPath $Candidate) {
@@ -61,9 +61,9 @@ if ([string]::IsNullOrWhiteSpace($HostExePath)) {
     if ([string]::IsNullOrWhiteSpace($HostExePath)) {
         if ($WhatIfPreference) {
             $HostExePath = $Candidates[0]
-            Write-Warning "netshield-native-host.exe noch nicht gefunden (WhatIf-Vorschau nutzt Standardpfad: $HostExePath)."
+            Write-Warning "nopane-native-host.exe noch nicht gefunden (WhatIf-Vorschau nutzt Standardpfad: $HostExePath)."
         } else {
-            throw "netshield-native-host.exe nicht gefunden. Bitte zuerst 'cargo build --release' im Ordner '$ScriptDir' ausfuehren oder -HostExePath angeben."
+            throw "nopane-native-host.exe nicht gefunden. Bitte zuerst 'cargo build --release' im Ordner '$ScriptDir' ausfuehren oder -HostExePath angeben."
         }
     }
 }
@@ -80,7 +80,7 @@ $ResolvedHostExePath = if (Test-Path -LiteralPath $HostExePath) {
 
 $ManifestPath = Join-Path $ManifestDir "$HostName.json"
 $FirefoxManifestPath = Join-Path $ManifestDir "$HostName.firefox.json"
-$FirefoxExtensionId = 'erweiterung@netshieldwin.local'
+$FirefoxExtensionId = 'erweiterung@nopane.local'
 $AllowedOrigins = [string[]]@("chrome-extension://$ExtensionId/")
 
 $ManifestObject = [ordered]@{

@@ -378,7 +378,7 @@ impl DecryptedHttpBridge for ClientBridge {
                         "content-type".to_string(),
                         "text/plain; charset=utf-8".to_string(),
                     ),
-                    ("x-netshield-blocked".to_string(), "1".to_string()),
+                    ("x-nopane-blocked".to_string(), "1".to_string()),
                 ],
                 body: b"Blocked by Nopane".to_vec(),
             });
@@ -546,7 +546,7 @@ pub fn blocked_response() -> Response<ProxyBody> {
     Response::builder()
         .status(StatusCode::FORBIDDEN)
         .header(CONTENT_TYPE, "text/plain; charset=utf-8")
-        .header("x-netshield-blocked", "1")
+        .header("x-nopane-blocked", "1")
         .body(full_body(Bytes::from_static(b"Blocked by Nopane")))
         .unwrap()
 }

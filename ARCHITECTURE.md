@@ -10,7 +10,7 @@ Systemweiter Windows-Ad- & Tracker-Blocker auf Basis eines strikt lokalen HTTP/H
 ## 1. Ordnerstruktur
 
 ```text
-netshield-win/
+nopane/
 ├── Cargo.toml                         # Root-Workspace (exclude: desktop/src-tauri, native-messaging-host)
 ├── ARCHITECTURE.md                    # Dieses Dokument (verbindlich für alle Worker)
 ├── scripts/
@@ -59,7 +59,7 @@ Alle Worker bauen **ausschließlich** gegen diese bereits verdrahteten Verträge
 
 ### Named-Pipe-Control-IPC (Chrome Native Messaging Option A)
 
-- **Pipe-Name:** `\\.\pipe\NetShieldWin-Control` (`contracts::DEFAULT_CONTROL_PIPE_NAME`)
+- **Pipe-Name:** `\\.\pipe\Nopane-Control` (`contracts::DEFAULT_CONTROL_PIPE_NAME`)
 - **Absicherung:** `reject_remote_clients(true)` — kein offener TCP-Steuerport.
 - **Framing über Named Pipe:** Zeilenbegrenztes UTF-8 JSON (`\n`), max. `MAX_IPC_FRAME_BYTES` (1 MiB).
 - **Framing zwischen Chrome und Native Messaging Host:** Chrome-Standard (4-Byte Little-Endian Länge + UTF-8 JSON über `stdin`/`stdout`).
@@ -88,7 +88,7 @@ Alle Worker bauen **ausschließlich** gegen diese bereits verdrahteten Verträge
 2. **Systemweiter Zertifikatsspeicher (`LocalMachine\ROOT`):**
    - `CaStoreScope::LocalMachineRoot` ist Standard (`requires_uac_for_store_ops = true`).
    - Nur das **öffentliche** Root-CA-Zertifikat wird per einmaligem UAC-Helper (`runas`) in `LocalMachine\ROOT` installiert/entfernt.
-   - Der **private Schlüssel** verlässt den PC nie, liegt in `%LOCALAPPDATA%\NetShieldWin\ca\` (DPAPI Current-User + NTFS-ACL nur aktueller User-SID).
+   - Der **private Schlüssel** verlässt den PC nie, liegt in `%LOCALAPPDATA%\Nopane\data\ca\` (DPAPI Current-User + NTFS-ACL nur aktueller User-SID).
    - Proxy und UI laufen im Alltag **ohne Admin-Rechte**.
 3. **Kosmetisches Filtern:** Standardmäßig **EIN** (`cosmetic_filtering_enabled: true`), global und pro Domain (`UserRuleKind::DisableCosmeticDomain`) umschaltbar, auf Bypass-Domains immer deaktiviert.
 4. **5-stufiger Windows-Proxy-Schutz:**
@@ -97,7 +97,7 @@ Alle Worker bauen **ausschließlich** gegen diese bereits verdrahteten Verträge
    - Rust Panic-Hook (`install_process_cleanup_handlers`)
    - Win32 `SetConsoleCtrlHandler` (plus `WM_ENDSESSION` im Tray durch Worker 3)
    - Crash-Recovery beim Start (`recover_stale_backup`) + `scripts/emergency-proxy-reset.ps1/.bat`
-5. **Test-Sicherheit:** Automatisierte Tests dürfen niemals die echte Windows-Registry oder `LocalMachine\ROOT` verändern! Immer `InMemoryProxyManager`, temporäre Ordner und eindeutige Pipe-Namen (`\\.\pipe\NetShieldWin-Test-<uuid>`) nutzen.
+5. **Test-Sicherheit:** Automatisierte Tests dürfen niemals die echte Windows-Registry oder `LocalMachine\ROOT` verändern! Immer `InMemoryProxyManager`, temporäre Ordner und eindeutige Pipe-Namen (`\\.\pipe\Nopane-Test-<uuid>`) nutzen.
 
 ---
 

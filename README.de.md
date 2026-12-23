@@ -31,11 +31,11 @@ Nopane blockiert Werbung und Tracker auf dem ganzen PC, nicht nur in einem Brows
 
 ## Installieren
 
-1. Lade den Installer unter [Releases](https://github.com/aufkoks/netshield-win/releases/latest) herunter und starte ihn. Bis Nopane 0.2.0 veröffentlicht ist, liegt dort noch NetShieldWin 0.1.2, so hieß die App vorher.
+1. Lade den Installer unter [Releases](https://github.com/aufkoks/nopane/releases/latest) herunter und starte ihn.
 2. Öffne Nopane und installiere das Zertifikat, wenn die App danach fragt. Windows verlangt dafür einmal Administratorrechte. Ohne Zertifikat kann Nopane verschlüsselte Webseiten nur nach Adresse filtern.
 3. Wenn du willst: Richte unter **Einstellungen → Browser-Erweiterung** die Erweiterung ein.
 
-**Du hattest NetShieldWin?** Der Installer von Nopane ersetzt es und behält Einstellungen, Autostart, Zertifikat und Browser-Verbindung.
+**Update?** Der Installer ersetzt ältere Versionen und behält Einstellungen und Zertifikat.
 
 **Kein Internet?** Nutze **Einstellungen → Kein Internet mehr?** oder starte `emergency-proxy-reset.bat` aus dem Ordner `scripts`.
 

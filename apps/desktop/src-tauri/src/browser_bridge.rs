@@ -11,12 +11,12 @@ use serde_json::{json, Value};
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 use winreg::RegKey;
 
-pub const NATIVE_HOST_NAME: &str = "com.netshield.win";
+pub const NATIVE_HOST_NAME: &str = "com.nopane.win";
 
 /// Folgt fest aus dem öffentlichen Schlüssel (`key`) in `apps/chrome-extension/manifest.json`.
 pub const CHROMIUM_EXTENSION_ID: &str = "fkhmbdcapnjahcnmigkbljfconapjbeb";
 /// `browser_specific_settings.gecko.id` aus demselben Manifest.
-pub const FIREFOX_EXTENSION_ID: &str = "erweiterung@netshieldwin.local";
+pub const FIREFOX_EXTENSION_ID: &str = "erweiterung@nopane.local";
 
 /// Von Mozilla signiertes Paket; liegt nur bei, wenn es beim Release-Build vorhanden war.
 const FIREFOX_PACKAGE: &str = "nopane-firefox.xpi";
@@ -181,10 +181,10 @@ fn find_extension_dir() -> Option<PathBuf> {
 
 fn find_native_host() -> Option<PathBuf> {
     find_beside_app(&[
-        "netshield-native-host.exe",
-        r"native-messaging\netshield-native-host.exe",
-        r"apps\native-messaging-host\target\release\netshield-native-host.exe",
-        r"apps\native-messaging-host\target\debug\netshield-native-host.exe",
+        "nopane-native-host.exe",
+        r"native-messaging\nopane-native-host.exe",
+        r"apps\native-messaging-host\target\release\nopane-native-host.exe",
+        r"apps\native-messaging-host\target\debug\nopane-native-host.exe",
     ])
 }
 
@@ -206,7 +206,7 @@ fn native_manifest(host_exe: &Path, firefox: bool) -> Value {
 
 fn connect(browser: &Browser) -> Result<(), String> {
     let host_exe = find_native_host()
-        .ok_or("netshield-native-host.exe fehlt. Bitte Nopane neu installieren.")?;
+        .ok_or("nopane-native-host.exe fehlt. Bitte Nopane neu installieren.")?;
     let dir = default_app_data_dir().join("native-messaging");
     let suffix = if browser.is_firefox() { ".firefox" } else { "" };
     let path = dir.join(format!("{NATIVE_HOST_NAME}{suffix}.json"));
@@ -221,8 +221,8 @@ fn connect(browser: &Browser) -> Result<(), String> {
         .map_err(|e| format!("Anmeldung bei {} fehlgeschlagen: {e}", browser.name))
 }
 
-/// Erneuert Anmeldungen, deren Verbindungsprogramm nicht mehr da ist, etwa weil die App nach der
-/// Umbenennung in einem anderen Ordner liegt.
+/// Erneuert Anmeldungen, deren Verbindungsprogramm nicht mehr da ist, etwa weil die App in
+/// einem anderen Ordner liegt.
 pub fn repair_connections() {
     for browser in BROWSERS.iter() {
         let manifest: Result<String, _> = RegKey::predef(HKEY_CURRENT_USER)
@@ -284,7 +284,7 @@ pub fn install_extension(browser_id: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    const HOST: &str = r"C:\Nopane\netshield-native-host.exe";
+    const HOST: &str = r"C:\Nopane\nopane-native-host.exe";
 
     #[test]
     fn manifests_allow_exactly_our_extension() {
@@ -314,7 +314,7 @@ mod tests {
 
     #[test]
     fn finds_files_beside_the_app_and_above() {
-        let root = std::env::temp_dir().join(format!("netshield-find-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("nopane-find-{}", std::process::id()));
         let deep = root.join("a").join("b");
         std::fs::create_dir_all(&deep).unwrap();
         std::fs::write(root.join("x.exe"), "").unwrap();

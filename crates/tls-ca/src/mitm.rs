@@ -345,7 +345,7 @@ async fn handle_decrypted_http_request(
                 || bridged_resp
                     .headers
                     .iter()
-                    .any(|(k, _)| k.eq_ignore_ascii_case("x-netshield-blocked"));
+                    .any(|(k, _)| k.eq_ignore_ascii_case("x-nopane-blocked"));
             if is_blocked || bridged_resp.status != StatusCode::CONTINUE.as_u16() {
                 debug!(%full_url, status = bridged_resp.status, "HTTPS-Request durch Bridge beantwortet/blockiert");
                 return response_from_bridged(bridged_resp);

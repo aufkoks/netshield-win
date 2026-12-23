@@ -1,13 +1,13 @@
 # Nopane Native Messaging Host (`apps/native-messaging-host`)
 
-Eigenständiger, leichtgewichtiger Rust-Bridge-Prozess (`netshield-native-host.exe`), der die Browser-Erweiterung sicher über lokale Windows Named Pipes mit Nopane verbindet.
+Eigenständiger, leichtgewichtiger Rust-Bridge-Prozess (`nopane-native-host.exe`), der die Browser-Erweiterung sicher über lokale Windows Named Pipes mit Nopane verbindet.
 
 ## Funktionsweise
 
 - **Browser ↔ Host (`stdin`/`stdout`):** Chrome-Standard-Framing (4-Byte Little-Endian `u32`-Längenpräfix + UTF-8 JSON, begrenzt auf `contracts::MAX_IPC_FRAME_BYTES` = 1 MiB).
-- **Host ↔ Nopane (Named Pipe):** Zeilenbegrenztes UTF-8 JSON (`\n`) über `\\.\pipe\NetShieldWin-Control` (per Umgebungsvariable `NETSHIELD_PIPE` für Tests überschreibbar).
+- **Host ↔ Nopane (Named Pipe):** Zeilenbegrenztes UTF-8 JSON (`\n`) über `\\.\pipe\Nopane-Control` (per Umgebungsvariable `NOPANE_PIPE` für Tests überschreibbar).
 - **Kein offener TCP-Port:** Kommunikation erfolgt ausschließlich lokal über Named Pipes (`reject_remote_clients(true)`).
-- **Graceful Offline-Handling:** Läuft Nopane nicht, liefert der Host eine strukturierte `ControlResponse::err` mit `NETSHIELD_OFFLINE:`-Präfix statt abzustürzen.
+- **Graceful Offline-Handling:** Läuft Nopane nicht, liefert der Host eine strukturierte `ControlResponse::err` mit `NOPANE_OFFLINE:`-Präfix statt abzustürzen.
 
 ## Bauen & Testen
 

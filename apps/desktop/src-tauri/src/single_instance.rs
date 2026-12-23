@@ -5,7 +5,7 @@ use std::ptr;
 use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
 use windows_sys::Win32::System::Threading::CreateMutexW;
 
-pub const DEFAULT_SINGLE_INSTANCE_MUTEX: &str = r"Local\NetShieldWin-Desktop-SingleInstance";
+pub const DEFAULT_SINGLE_INSTANCE_MUTEX: &str = r"Local\Nopane-Desktop-SingleInstance";
 
 /// RAII-Guard für einen Windows Named Mutex zur Single-Instance-Absicherung.
 pub struct SingleInstanceGuard {
@@ -61,7 +61,7 @@ mod tests {
 
     #[test]
     fn single_instance_mutex_blocks_second_acquire_until_dropped() {
-        let name = format!(r"Local\NetShieldWin-Test-Mutex-{}", Uuid::new_v4());
+        let name = format!(r"Local\Nopane-Test-Mutex-{}", Uuid::new_v4());
         let first = SingleInstanceGuard::try_acquire(&name)
             .expect("first acquire ok")
             .expect("first instance acquired");

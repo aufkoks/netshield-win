@@ -3,14 +3,14 @@
     Entfernt die HKCU-Registrierung des Nopane Native Messaging Hosts (ohne Admin-Rechte).
 .DESCRIPTION
     Loescht die HKCU-Registry-Eintraege fuer Google Chrome, Microsoft Edge und Brave sowie
-    optional das erzeugte Native-Messaging-Manifest (com.netshield.win.json).
+    optional das erzeugte Native-Messaging-Manifest (com.nopane.win.json).
     Erfordert keine Administratorrechte und unterstuetzt -WhatIf.
 .PARAMETER ManifestDir
-    Verzeichnis der com.netshield.win.json. Standard: %LOCALAPPDATA%\NetShieldWin\native-messaging.
+    Verzeichnis der com.nopane.win.json. Standard: %LOCALAPPDATA%\Nopane\data\native-messaging.
 .PARAMETER Browsers
     Browser-Ziele, deren HKCU-Eintrag entfernt werden soll. Standard: Chrome, Edge, Brave.
 .PARAMETER KeepManifest
-    Behaelt com.netshield.win.json auf der Festplatte und entfernt nur die Registry-Eintraege.
+    Behaelt com.nopane.win.json auf der Festplatte und entfernt nur die Registry-Eintraege.
 .EXAMPLE
     .\unregister-native-host.ps1 -WhatIf
 .EXAMPLE
@@ -19,7 +19,7 @@
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
     [Parameter(Mandatory = $false)]
-    [string]$ManifestDir = (Join-Path $env:LOCALAPPDATA 'NetShieldWin\native-messaging'),
+    [string]$ManifestDir = (Join-Path $env:LOCALAPPDATA 'Nopane\data\native-messaging'),
 
     [Parameter(Mandatory = $false)]
     [ValidateSet('Chrome', 'Edge', 'Brave', 'Firefox')]
@@ -32,7 +32,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$HostName = 'com.netshield.win'
+$HostName = 'com.nopane.win'
 $ManifestPath = Join-Path $ManifestDir "$HostName.json"
 $FirefoxManifestPath = Join-Path $ManifestDir "$HostName.firefox.json"
 

@@ -30,13 +30,13 @@ use uuid::Uuid;
 use win_sysproxy::{InMemoryProxyManager, ProxyBackupStore, ProxyGuard};
 
 fn make_temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("netshield-it-{label}-{}", Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("nopane-it-{label}-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
 fn unique_pipe(label: &str) -> String {
-    format!(r"\\.\pipe\NetShieldWin-Test-{label}-{}", Uuid::new_v4())
+    format!(r"\\.\pipe\Nopane-Test-{label}-{}", Uuid::new_v4())
 }
 
 async fn start_mock_http_upstream() -> (u16, Arc<AtomicUsize>) {
@@ -211,7 +211,7 @@ async fn http_proxy_e2e_allow_block_whitelist_and_pause() {
     let blocked_req = "GET http://ads.example.test/banner.js HTTP/1.1\r\nHost: ads.example.test\r\nConnection: close\r\n\r\n";
     let resp = send_raw_http(proxy_port, blocked_req).await;
     assert!(resp.starts_with("HTTP/1.1 403"), "Antwort war: {resp}");
-    assert!(resp.to_ascii_lowercase().contains("x-netshield-blocked: 1"));
+    assert!(resp.to_ascii_lowercase().contains("x-nopane-blocked: 1"));
     assert_eq!(upstream_hits.load(Ordering::SeqCst), 1);
 
     let events = ctrl.recent_events(5, None);

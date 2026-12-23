@@ -174,7 +174,7 @@ if (-not $SkipNativeHost) {
             -WorkingDirectory $NativeHostDir `
             -Description 'Cargo build native-messaging-host'
 
-        $NmExe = Join-Path $NativeHostDir "target\$CargoProfileDir\netshield-native-host.exe"
+        $NmExe = Join-Path $NativeHostDir "target\$CargoProfileDir\nopane-native-host.exe"
         Copy-FileSafe -Source $NmExe -DestinationDir $DirNative
 
         foreach ($ScriptName in @('register-native-host.ps1', 'unregister-native-host.ps1')) {
@@ -221,10 +221,10 @@ if (-not $SkipDesktop) {
         # Verbindungsprogramm und (falls vorhanden) die von Mozilla signierte Erweiterung mitliefern.
         # Steht nicht in tauri.conf.json, weil Tauri sonst jeden Build ohne diese Dateien ablehnt.
         $BundleResources = @{}
-        if (Test-Path -LiteralPath (Join-Path $NativeHostDir "target\$CargoProfileDir\netshield-native-host.exe")) {
-            $BundleResources["../../native-messaging-host/target/$CargoProfileDir/netshield-native-host.exe"] = 'netshield-native-host.exe'
+        if (Test-Path -LiteralPath (Join-Path $NativeHostDir "target\$CargoProfileDir\nopane-native-host.exe")) {
+            $BundleResources["../../native-messaging-host/target/$CargoProfileDir/nopane-native-host.exe"] = 'nopane-native-host.exe'
         } else {
-            Write-WarnLine 'netshield-native-host.exe fehlt - der Installer kann die Browser-Erweiterung nicht verbinden.'
+            Write-WarnLine 'nopane-native-host.exe fehlt - der Installer kann die Browser-Erweiterung nicht verbinden.'
         }
         if (Test-Path -LiteralPath (Join-Path $ScriptDir 'nopane-firefox.xpi')) {
             $BundleResources['../../../packaging/nopane-firefox.xpi'] = 'nopane-firefox.xpi'
@@ -263,12 +263,6 @@ if (-not $SkipDesktop) {
             $Bundles = Get-ChildItem -Path $BundleRoot -Recurse -Include 'Nopane_*.exe', 'Nopane_*.msi' -File -ErrorAction SilentlyContinue
             foreach ($Item in $Bundles) {
                 Copy-FileSafe -Source $Item.FullName -DestinationDir $DirInstallers
-                # NetShieldWin 0.1.x sucht im Release nur nach Dateien mit dem alten Namen. Ohne diese
-                # Kopie bekommen bestehende Nutzer kein Update, deshalb immer mit hochladen.
-                if ($Item.Name -like '*-setup.exe') {
-                    $LegacyName = $Item.Name -replace '^Nopane_', 'NetShieldWin_'
-                    Copy-Item -LiteralPath $Item.FullName -Destination (Join-Path $DirInstallers $LegacyName) -Force
-                }
             }
             if ($null -eq $Bundles -or @($Bundles).Count -eq 0) {
                 Write-WarnLine "Keine .exe/.msi Bundle-Dateien unter $BundleRoot gefunden."

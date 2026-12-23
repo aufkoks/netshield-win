@@ -5,10 +5,10 @@ Windows-native Desktop-App für **Nopane** mit System-Tray-Integration, automati
 ## Struktur
 
 - `apps/desktop/src-tauri/` — Tauri-v2-Rust-Backend (isoliert über `exclude` in der Root-`Cargo.toml`, `default = ["custom-protocol"]`):
-  - Bootet `app_runtime::RuntimeController` (mit `WinInetProxyManager`, `install_process_cleanup_handlers()` und Named-Pipe-Control-IPC `\\.\pipe\NetShieldWin-Control`).
+  - Bootet `app_runtime::RuntimeController` (mit `WinInetProxyManager`, `install_process_cleanup_handlers()` und Named-Pipe-Control-IPC `\\.\pipe\Nopane-Control`).
   - Natives Windows-System-Tray-Icon (Status, Schutz Ein/Aus, „Für 5 Min pausieren“ / Fortsetzen, Dashboard öffnen, Beenden).
   - Schließen des Hauptfensters minimiert in den System-Tray; Beenden oder Windows-Abmeldung (`WM_QUERYENDSESSION`/`WM_ENDSESSION`) ruft garantiert `controller.shutdown()` auf und stellt den Systemproxy wieder her.
-  - Single-Instance-Schutz (`Local\NetShieldWin-Desktop-SingleInstance`), HKCU-Autostart (`--minimized`) und Einrichtung der Browser-Erweiterung für Chrome, Edge, Firefox, Brave, Opera und Vivaldi (`browser_bridge.rs`).
+  - Single-Instance-Schutz (`Local\Nopane-Desktop-SingleInstance`), HKCU-Autostart (`--minimized`) und Einrichtung der Browser-Erweiterung für Chrome, Edge, Firefox, Brave, Opera und Vivaldi (`browser_bridge.rs`).
   - `tauri.conf.json`: `frontendDist: "../ui/out"`, `devUrl: "http://127.0.0.1:3000"`, Next.js-kompatible CSP (`script-src 'self' 'unsafe-inline'`).
 - `apps/desktop/ui/` — Frontend-Dashboard (Next.js 15 App Router Static Export + React 19 + TypeScript + Mantine v8 + PostCSS):
   - Design, Seiten und Sprachen: siehe Abschnitt 5 in [`ARCHITECTURE.md`](../../ARCHITECTURE.md).

@@ -29,7 +29,7 @@ const NAV = [
 ] as const;
 
 /** Schalter „Weniger Effekte“; die Regeln dazu stehen in `globals.css`. */
-export const useCalm = () => useLocalStorage({ key: "netshield-calm", defaultValue: false });
+export const useCalm = () => useLocalStorage({ key: "nopane-calm", defaultValue: false });
 
 function Frame({ children }: PropsWithChildren) {
   const { config, isPreview } = useNopane();

@@ -16,7 +16,7 @@ export const LANGUAGES = { de: "Deutsch", en: "English", fr: "Français", es: "E
 export type Language = keyof typeof LANGUAGES;
 
 const TEXTS: Record<Language, Texts> = { de, en, fr, es, pl, tr };
-const STORAGE_KEY = "netshield-language";
+const STORAGE_KEY = "nopane-language";
 const isLanguage = (value: string | null): value is Language => !!value && value in LANGUAGES;
 
 /** Gespeicherte Wahl, sonst die Sprache von Windows, sonst Englisch. */

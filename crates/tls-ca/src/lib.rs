@@ -202,7 +202,7 @@ mod tests {
                             "content-type".to_string(),
                             "text/plain; charset=utf-8".to_string(),
                         ),
-                        ("x-netshield-blocked".to_string(), "1".to_string()),
+                        ("x-nopane-blocked".to_string(), "1".to_string()),
                     ],
                     body: b"Blocked by Nopane".to_vec(),
                 });
@@ -287,7 +287,7 @@ mod tests {
         assert_eq!(reloaded.root_cert_der().unwrap(), orig_der);
     }
 
-    /// Nutzer, die von NetShieldWin kommen, behalten ihr installiertes Zertifikat.
+    /// Nutzer, die von Version 0.1.x kommen, behalten ihr installiertes Zertifikat.
     #[tokio::test]
     async fn ca_created_under_the_old_name_is_reused() {
         use rcgen::{BasicConstraints, CertificateParams, DnType, IsCa, KeyPair};
@@ -308,7 +308,7 @@ mod tests {
         params.is_ca = IsCa::Ca(BasicConstraints::Constrained(0));
         let old = params.self_signed(&key).unwrap();
         let encrypted =
-            crate::win_security::dpapi_protect_current_user(key.serialize_pem().as_bytes(), "NetShieldWin").unwrap();
+            crate::win_security::protect_like_old_version(key.serialize_pem().as_bytes()).unwrap();
         let ca = open();
         std::fs::create_dir_all(ca.ca_dir()).unwrap();
         std::fs::write(ca.cer_path(), old.der()).unwrap();
@@ -574,7 +574,7 @@ mod tests {
         assert_eq!(
             resp_blocked
                 .headers()
-                .get("x-netshield-blocked")
+                .get("x-nopane-blocked")
                 .and_then(|v| v.to_str().ok()),
             Some("1")
         );
@@ -1169,7 +1169,7 @@ mod tests {
         assert_eq!(resp.status(), StatusCode::FORBIDDEN);
         assert_eq!(
             resp.headers()
-                .get("x-netshield-blocked")
+                .get("x-nopane-blocked")
                 .and_then(|v| v.to_str().ok()),
             Some("1")
         );

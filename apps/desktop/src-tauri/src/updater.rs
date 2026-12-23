@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 pub const CURRENT_APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const UPDATER_CONFIG_FILE: &str = "updater.json";
 pub const DEFAULT_GITHUB_RELEASE_URL: &str =
-    "https://api.github.com/repos/aufkoks/netshield-win/releases/latest";
+    "https://api.github.com/repos/aufkoks/nopane/releases/latest";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -482,7 +482,7 @@ pub async fn check_app_update(cfg: &UpdaterConfig) -> Result<UpdateCheckResult, 
     }
 }
 
-/// Lädt den Installer (falls remote) in `%LOCALAPPDATA%\NetShieldWin\updates\`,
+/// Lädt den Installer (falls remote) in `%LOCALAPPDATA%\Nopane\data\updates\`,
 /// validiert Dateinamen-Präfix/Erweiterung und prüft optional die SHA-256-Prüfsumme.
 pub async fn prepare_verified_installer(
     candidate: &UpdateCheckResult,
@@ -594,15 +594,14 @@ mod tests {
             Version::new(0, 3, 1)
         );
         assert!(parse_version_from_installer_name("evil.exe").is_none());
-        // Die Kopie für NetShieldWin 0.1.x im selben Release überspringt Nopane.
-        assert!(!is_allowed_installer_name("NetShieldWin_0.2.0_x64-setup.exe"));
+        assert!(!is_allowed_installer_name("Fremd_0.2.0_x64-setup.exe"));
         assert!(!is_allowed_installer_name("Nopane_0.2.0.bat"));
         assert!(!is_allowed_installer_name("../Nopane_0.2.0.exe"));
     }
 
     #[test]
     fn parses_sha256sums_and_verifies_hash() {
-        let dir = std::env::temp_dir().join(format!("netshield-updater-sha-{}", Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("nopane-updater-sha-{}", Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("Nopane_0.2.0_x64-setup.exe");
         std::fs::write(&file, b"fake-installer-bytes").unwrap();
@@ -621,7 +620,7 @@ mod tests {
 
     #[test]
     fn scans_local_release_dir_and_picks_highest_version_with_sha256() {
-        let root = std::env::temp_dir().join(format!("netshield-updater-dir-{}", Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("nopane-updater-dir-{}", Uuid::new_v4()));
         let installers = root.join("installers");
         std::fs::create_dir_all(&installers).unwrap();
 
@@ -660,11 +659,11 @@ mod tests {
         assert_eq!(def.source_kind, UpdateSourceKind::GithubRelease);
         assert_eq!(
             def.remote_url,
-            "https://api.github.com/repos/aufkoks/netshield-win/releases/latest"
+            "https://api.github.com/repos/aufkoks/nopane/releases/latest"
         );
 
         assert!(is_allowed_remote_url(
-            "https://api.github.com/repos/aufkoks/netshield-win/releases/latest"
+            "https://api.github.com/repos/aufkoks/nopane/releases/latest"
         ));
         assert!(is_allowed_remote_url("http://127.0.0.1:8080/release.json"));
         assert!(is_allowed_remote_url("http://localhost:3000/release.json"));

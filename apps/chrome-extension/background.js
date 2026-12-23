@@ -1,7 +1,7 @@
 'use strict';
 
-const NATIVE_HOST_NAME = 'com.netshield.win';
-const OFFLINE_ERROR_PREFIX = 'NETSHIELD_OFFLINE:';
+const NATIVE_HOST_NAME = 'com.nopane.win';
+const OFFLINE_ERROR_PREFIX = 'NOPANE_OFFLINE:';
 const REQUEST_TIMEOUT_MS = 5000;
 const POLL_INTERVAL_MS = 4000;
 const MIN_RECONNECT_DELAY_MS = 2000;

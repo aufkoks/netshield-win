@@ -48,7 +48,7 @@ fn req_with(
 }
 
 fn make_temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("netshield-fe-{label}-{}", Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("nopane-fe-{label}-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -554,14 +554,14 @@ fn cosmetic_html_injection_plain_and_fallback_body() {
     assert!(!res.content_encoding_stripped);
     assert_eq!(res.injected_selectors, 3);
     let out = String::from_utf8(res.body).unwrap();
-    assert!(out.contains(r#"<style data-netshield-cosmetic="1">"#));
+    assert!(out.contains(r#"<style data-nopane-cosmetic="1">"#));
     assert!(out.contains(".promo-banner"));
     assert!(out.contains(".generic-ad-slot"));
     assert!(out.contains("#sponsored-widget"));
     assert!(out.contains("{display:none!important;}"));
     assert!(!out.contains(".excepted-ad"), "Cosmetic exception must be respected");
     // Injected inside <head>, before </head>
-    let style_pos = out.find(r#"<style data-netshield-cosmetic="1">"#).unwrap();
+    let style_pos = out.find(r#"<style data-nopane-cosmetic="1">"#).unwrap();
     let head_end = out.find("</head>").unwrap();
     assert!(style_pos < head_end, "Style tag should be injected into <head>");
 
@@ -575,7 +575,7 @@ fn cosmetic_html_injection_plain_and_fallback_body() {
     );
     assert!(res2.modified);
     let out2 = String::from_utf8(res2.body).unwrap();
-    let style_pos2 = out2.find(r#"<style data-netshield-cosmetic="1">"#).unwrap();
+    let style_pos2 = out2.find(r#"<style data-nopane-cosmetic="1">"#).unwrap();
     let body_end2 = out2.find("</body>").unwrap();
     assert!(style_pos2 < body_end2, "Fallback style tag should be injected before </body>");
 }
@@ -603,7 +603,7 @@ fn cosmetic_html_injection_gzip_deflate_brotli_and_safety_fallbacks() {
     assert!(gz_res.content_encoding_stripped);
     assert_eq!(gz_res.injected_selectors, 1);
     let gz_out = String::from_utf8(gz_res.body).unwrap();
-    assert!(gz_out.contains(r#"<style data-netshield-cosmetic="1">.hero-ad{display:none!important;}</style></head>"#));
+    assert!(gz_out.contains(r#"<style data-nopane-cosmetic="1">.hero-ad{display:none!important;}</style></head>"#));
 
     // 2. Deflate (zlib wrapped)
     let mut zl = ZlibEncoder::new(Vec::new(), Compression::default());

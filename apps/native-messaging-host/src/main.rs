@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 
-use netshield_native_host::{resolve_pipe_name, run_bridge};
+use nopane_native_host::{resolve_pipe_name, run_bridge};
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
@@ -12,7 +12,7 @@ async fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             // Niemals auf stdout loggen — stdout ist exklusiv für 4-Byte-LE-Frames reserviert.
-            eprintln!("netshield-native-host: {err}");
+            eprintln!("nopane-native-host: {err}");
             ExitCode::FAILURE
         }
     }

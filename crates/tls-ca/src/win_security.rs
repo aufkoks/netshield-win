@@ -28,7 +28,9 @@ use windows_sys::Win32::Storage::FileSystem::FILE_ALL_ACCESS;
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
 /// Application-specific DPAPI entropy (defense-in-depth alongside CurrentUser master key).
-const DPAPI_ENTROPY: &[u8] = b"NetShieldWin-LocalRootCA-DPAPI-v1";
+const DPAPI_ENTROPY: &[u8] = b"Nopane-LocalRootCA-DPAPI-v1";
+/// Schlüssel aus Version 0.1.x. Ohne diesen Wert wären sie nicht mehr lesbar.
+const OLD_DPAPI_ENTROPY: &[u8] = b"NetShieldWin-LocalRootCA-DPAPI-v1";
 
 pub fn to_wide_null(s: &OsStr) -> Vec<u16> {
     s.encode_wide().chain(std::iter::once(0)).collect()
@@ -43,6 +45,15 @@ pub fn str_to_wide_null(s: &str) -> Vec<u16> {
 /// NOTE: `CRYPTPROTECT_LOCAL_MACHINE` is intentionally NOT set so only the current Windows user
 /// account can decrypt the private key on this machine.
 pub fn dpapi_protect_current_user(plaintext: &[u8], description: &str) -> Result<Vec<u8>, ContractError> {
+    protect(plaintext, description, DPAPI_ENTROPY)
+}
+
+#[cfg(test)]
+pub(crate) fn protect_like_old_version(plaintext: &[u8]) -> Result<Vec<u8>, ContractError> {
+    protect(plaintext, "NetShieldWin", OLD_DPAPI_ENTROPY)
+}
+
+fn protect(plaintext: &[u8], description: &str, entropy: &[u8]) -> Result<Vec<u8>, ContractError> {
     if plaintext.is_empty() {
         return Err(ContractError::TlsError(
             "DPAPI: Klartext darf nicht leer sein".to_string(),
@@ -56,7 +67,7 @@ pub fn dpapi_protect_current_user(plaintext: &[u8], description: &str) -> Result
         pbData: in_buf.as_mut_ptr(),
     };
 
-    let mut entropy_buf = DPAPI_ENTROPY.to_vec();
+    let mut entropy_buf = entropy.to_vec();
     let entropy_blob = CRYPT_INTEGER_BLOB {
         cbData: entropy_buf.len() as u32,
         pbData: entropy_buf.as_mut_ptr(),
@@ -104,6 +115,11 @@ pub fn dpapi_protect_current_user(plaintext: &[u8], description: &str) -> Result
 
 /// Decrypts bytes previously protected with `dpapi_protect_current_user`.
 pub fn dpapi_unprotect_current_user(ciphertext: &[u8]) -> Result<Vec<u8>, ContractError> {
+    unprotect(ciphertext, DPAPI_ENTROPY)
+        .or_else(|err| unprotect(ciphertext, OLD_DPAPI_ENTROPY).map_err(|_| err))
+}
+
+fn unprotect(ciphertext: &[u8], entropy: &[u8]) -> Result<Vec<u8>, ContractError> {
     if ciphertext.is_empty() {
         return Err(ContractError::TlsError(
             "DPAPI: Ciphertext darf nicht leer sein".to_string(),
@@ -117,7 +133,7 @@ pub fn dpapi_unprotect_current_user(ciphertext: &[u8]) -> Result<Vec<u8>, Contra
         pbData: in_buf.as_mut_ptr(),
     };
 
-    let mut entropy_buf = DPAPI_ENTROPY.to_vec();
+    let mut entropy_buf = entropy.to_vec();
     let entropy_blob = CRYPT_INTEGER_BLOB {
         cbData: entropy_buf.len() as u32,
         pbData: entropy_buf.as_mut_ptr(),

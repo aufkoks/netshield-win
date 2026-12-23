@@ -6,7 +6,9 @@ use serde::{Deserialize, Serialize};
 use crate::ContractError;
 
 pub const DEFAULT_PROXY_PORT: u16 = 8888;
-pub const DEFAULT_CONTROL_PIPE_NAME: &str = r"\\.\pipe\NetShieldWin-Control";
+pub const DEFAULT_CONTROL_PIPE_NAME: &str = r"\\.\pipe\Nopane-Control";
+/// Stand bis 0.1.x als Vorgabe in `config.json`.
+pub const OLD_CONTROL_PIPE_NAME: &str = r"\\.\pipe\NetShieldWin-Control";
 pub const BASE_PROXY_OVERRIDE: &str = "localhost;127.0.0.1;::1";
 
 /// Typ-sichere Loopback-Adresse, die ausschließlich `127.0.0.1:<port>` zulässt.

@@ -2,7 +2,7 @@
 
 Fernbedienung für Nopane im Browser: Schutz pausieren, Werbung pro Seite erlauben, Seiten in Ruhe lassen oder sperren und die letzten Anfragen ansehen. Ein Ordner für alle Browser (Manifest V3): Chrome, Edge, Brave, Opera, Vivaldi und Firefox ab Version 121.
 
-Die Erweiterung spricht nur lokal mit der App: Browser ↔ `netshield-native-host.exe` (Native Messaging) ↔ Named Pipe `\\.\pipe\NetShieldWin-Control`. Es gibt keinen offenen Port und keine Admin-Rechte.
+Die Erweiterung spricht nur lokal mit der App: Browser ↔ `nopane-native-host.exe` (Native Messaging) ↔ Named Pipe `\\.\pipe\Nopane-Control`. Es gibt keinen offenen Port und keine Admin-Rechte.
 
 ## Einrichten
 
@@ -15,7 +15,7 @@ Für die Entwicklung ohne App: `cargo build --release` und `register-native-host
 | Browser | ID | Herkunft |
 |---|---|---|
 | Chromium | `fkhmbdcapnjahcnmigkbljfconapjbeb` | `key` in `manifest.json` |
-| Firefox | `erweiterung@netshieldwin.local` | `browser_specific_settings.gecko.id` |
+| Firefox | `erweiterung@nopane.local` | `browser_specific_settings.gecko.id` |
 
 Beide stehen auch in `apps/desktop/src-tauri/src/browser_bridge.rs` und in `register-native-host.ps1`. Weicht eine davon ab, kann sich die Erweiterung nicht verbinden.
 

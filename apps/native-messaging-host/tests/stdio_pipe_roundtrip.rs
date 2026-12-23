@@ -3,7 +3,7 @@ use std::process::Stdio;
 use contracts::ipc::{
     ControlCommand, ControlPayload, ControlRequest, ControlResponse, MAX_IPC_FRAME_BYTES,
 };
-use netshield_native_host::{
+use nopane_native_host::{
     read_native_message, write_native_message, OFFLINE_ERROR_PREFIX, PIPE_ENV_VAR,
 };
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -12,12 +12,12 @@ use tokio::process::Command;
 use uuid::Uuid;
 
 fn unique_pipe() -> String {
-    format!(r"\\.\pipe\NetShieldWin-Test-{}", Uuid::new_v4())
+    format!(r"\\.\pipe\Nopane-Test-{}", Uuid::new_v4())
 }
 
 #[tokio::test]
 async fn real_binary_stdio_roundtrip_and_offline_handling() {
-    let bin_path = env!("CARGO_BIN_EXE_netshield-native-host");
+    let bin_path = env!("CARGO_BIN_EXE_nopane-native-host");
     let pipe_name = unique_pipe();
 
     // 1. Offline-Fall: Pipe existiert noch nicht -> strukturierte Offline-Antwort, kein Absturz
@@ -27,7 +27,7 @@ async fn real_binary_stdio_roundtrip_and_offline_handling() {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("netshield-native-host starten (offline)");
+        .expect("nopane-native-host starten (offline)");
 
     let mut offline_in = offline_child.stdin.take().unwrap();
     let mut offline_out = offline_child.stdout.take().unwrap();
@@ -108,7 +108,7 @@ async fn real_binary_stdio_roundtrip_and_offline_handling() {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("netshield-native-host starten (online)");
+        .expect("nopane-native-host starten (online)");
 
     let mut online_in = online_child.stdin.take().unwrap();
     let mut online_out = online_child.stdout.take().unwrap();

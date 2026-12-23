@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use contracts::{
     bypass_key, default_filter_lists, is_catalog_domain, AppConfig, BypassCategory, BypassEntry,
-    ContractError, CURRENT_SCHEMA_VERSION,
+    ContractError, CURRENT_SCHEMA_VERSION, DEFAULT_CONTROL_PIPE_NAME, OLD_CONTROL_PIPE_NAME,
 };
 use tracing::warn;
 
@@ -62,6 +62,11 @@ impl ConfigStore {
 
         if cfg.schema_version < CURRENT_SCHEMA_VERSION {
             migrate_to_app_catalog(&mut cfg);
+            migrated = true;
+        }
+
+        if cfg.settings.control_pipe_name == OLD_CONTROL_PIPE_NAME {
+            cfg.settings.control_pipe_name = DEFAULT_CONTROL_PIPE_NAME.to_string();
             migrated = true;
         }
 
@@ -149,7 +154,7 @@ mod tests {
 
     #[test]
     fn migrates_missing_builtin_filter_lists_without_overwriting_existing_state() {
-        let dir = std::env::temp_dir().join(format!("netshield-cfg-mig-{}", Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("nopane-cfg-mig-{}", Uuid::new_v4()));
         fs::create_dir_all(&dir).unwrap();
         let store = ConfigStore::in_dir(&dir);
 
@@ -298,7 +303,7 @@ mod tests {
 
     #[test]
     fn migrates_v5_to_catalog_and_keeps_user_decisions() {
-        let dir = std::env::temp_dir().join(format!("netshield-cfg-v6-{}", Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("nopane-cfg-v6-{}", Uuid::new_v4()));
         let store = ConfigStore::in_dir(&dir);
 
         let mut v5 = v5_config();
@@ -342,7 +347,7 @@ mod tests {
 
     #[test]
     fn broken_or_incomplete_config_never_blocks_the_start() {
-        let dir = std::env::temp_dir().join(format!("netshield-cfg-broken-{}", Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("nopane-cfg-broken-{}", Uuid::new_v4()));
         fs::create_dir_all(&dir).unwrap();
         let store = ConfigStore::in_dir(&dir);
 

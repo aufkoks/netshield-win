@@ -4,6 +4,7 @@ pub mod commands;
 pub mod single_instance;
 pub mod state;
 pub mod tray;
+mod umzug;
 pub mod updater;
 pub mod win_session;
 
@@ -46,7 +47,8 @@ pub fn run() {
     // 2. Prozessweite Panic- & Console-Ctrl-Cleanup-Handler installieren.
     install_process_cleanup_handlers();
 
-    // Nach der Umbenennung oder einem Umzug können Autostart und Browser auf alte Dateien zeigen.
+    umzug::run();
+    // Nach einem neuen Installationsort können Autostart und Browser auf alte Dateien zeigen.
     if let Err(err) = autostart::repair_autostart() {
         warn!(error = %err, "Autostart-Eintrag konnte nicht repariert werden");
     }

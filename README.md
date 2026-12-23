@@ -31,11 +31,11 @@ Nopane blocks ads and trackers for the whole PC, not just inside one browser. Ga
 
 ## Install
 
-1. Download the installer from [Releases](https://github.com/aufkoks/netshield-win/releases/latest) and run it. Until Nopane 0.2.0 is released, you will find NetShieldWin 0.1.2 there, the previous name of this app.
+1. Download the installer from [Releases](https://github.com/aufkoks/nopane/releases/latest) and run it.
 2. Open Nopane and install the certificate when asked. Windows asks for administrator rights once. Without it, Nopane can only filter by address on encrypted websites.
 3. Optional: set up the browser extension under **Settings → Browser extension**.
 
-**Coming from NetShieldWin?** The Nopane installer replaces it and keeps your settings, autostart, certificate and browser connection.
+**Updating?** The installer replaces older versions and keeps your settings and certificate.
 
 **No internet?** Use **Settings → No internet?** or run `emergency-proxy-reset.bat` from the `scripts` folder.
 

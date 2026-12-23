@@ -20,8 +20,8 @@ Dieses Dokument definiert die verbindlichen Sicherheits- und Ausfallsicherheits-
 | # | Anforderung | Implementierung / Nachweis | Prüfschritt | Status |
 | :--- | :--- | :--- | :--- | :---: |
 | 2.1 | Jede Installation generiert eine eindeutige lokale Root-CA (kein vorab ausgelieferter Schlüssel) | `crates/tls-ca` generiert Keypair lokal erst bei Initialisierung | Release-Artefakte in `dist/` enthalten keine `.key`/`.pfx`/`.pem` Dateien | [ ] |
-| 2.2 | Privater CA-Schlüssel wird mit Windows DPAPI (`CRYPTPROTECT_LOCAL_MACHINE` **aus**, Current-User-Scope) verschlüsselt gespeichert | `%LOCALAPPDATA%\NetShieldWin\ca\` via Win32 `CryptProtectData` / `CryptUnprotectData` | Prüfen, dass gespeicherte Key-Datei kein Klartext-PEM (`-----BEGIN PRIVATE KEY-----`) enthält | [ ] |
-| 2.3 | Strenge NTFS-ACL auf CA-Verzeichnis & Key-Datei | Vererbung deaktiviert (`PROTECTED_DACL_SECURITY_INFORMATION`), ausschließlich Vollzugriff für aktuelle Benutzer-SID | `icacls "%LOCALAPPDATA%\NetShieldWin\ca"` zeigt nur den aktuellen Benutzer (keine `Users`/`Everyone`-Einträge) | [ ] |
+| 2.2 | Privater CA-Schlüssel wird mit Windows DPAPI (`CRYPTPROTECT_LOCAL_MACHINE` **aus**, Current-User-Scope) verschlüsselt gespeichert | `%LOCALAPPDATA%\Nopane\data\ca\` via Win32 `CryptProtectData` / `CryptUnprotectData` | Prüfen, dass gespeicherte Key-Datei kein Klartext-PEM (`-----BEGIN PRIVATE KEY-----`) enthält | [ ] |
+| 2.3 | Strenge NTFS-ACL auf CA-Verzeichnis & Key-Datei | Vererbung deaktiviert (`PROTECTED_DACL_SECURITY_INFORMATION`), ausschließlich Vollzugriff für aktuelle Benutzer-SID | `icacls "%LOCALAPPDATA%\Nopane\data\ca"` zeigt nur den aktuellen Benutzer (keine `Users`/`Everyone`-Einträge) | [ ] |
 | 2.4 | Privater Schlüssel verlässt niemals den PC und wird niemals an elevated UAC-Prozesse übergeben | UAC-Helper erhält ausschließlich den Pfad zur **öffentlichen** Zertifikatsdatei (`.cer`/`.der`/`.pem`) | Code-Audit von `crates/tls-ca` UAC-Aufrufpfaden | [ ] |
 | 2.5 | Leaf-Zertifikate nur im RAM (LRU-Cache), kurze Gültigkeit, strikte SAN-Bindung | Dynamische Leaf-Erstellung im Speicher ohne Festplatten-Persistenz | Unit-Tests in `crates/tls-ca` | [ ] |
 
@@ -42,7 +42,7 @@ Dieses Dokument definiert die verbindlichen Sicherheits- und Ausfallsicherheits-
 
 | # | Anforderung | Implementierung / Nachweis | Prüfschritt | Status |
 | :--- | :--- | :--- | :--- | :---: |
-| 4.1 | Desktop-App (Tauri), Proxy-Core, CLI-Runner und Native-Messaging-Host laufen als Standardbenutzer (Medium Integrity) | Kein `requireAdministrator`-Manifest; Proxy nutzt `HKCU`, Daten liegen in `%LOCALAPPDATA%\NetShieldWin` | Start unter Standard-Windows-Konto ohne Admin-Token erfolgreich | [ ] |
+| 4.1 | Desktop-App (Tauri), Proxy-Core, CLI-Runner und Native-Messaging-Host laufen als Standardbenutzer (Medium Integrity) | Kein `requireAdministrator`-Manifest; Proxy nutzt `HKCU`, Daten liegen in `%LOCALAPPDATA%\Nopane\data` | Start unter Standard-Windows-Konto ohne Admin-Token erfolgreich | [ ] |
 | 4.2 | Chrome/Edge/Brave Native-Messaging-Host wird ausschließlich in `HKCU` registriert | `apps/native-messaging-host/register-native-host.ps1` schreibt nur `HKCU:\Software\...` | `-WhatIf`-Prüfung und Inspektion der Ziel-Registry-Pfade | [ ] |
 | 4.3 | Notfall-Proxy-Reset funktioniert ohne Administratorrechte | `scripts/emergency-proxy-reset.ps1` nutzt ausschließlich `HKCU` + `InternetSetOptionW` | Ausführung als Standardbenutzer mit `-WhatIf` und im Realbetrieb | [ ] |
 
@@ -66,7 +66,7 @@ Dieses Dokument definiert die verbindlichen Sicherheits- und Ausfallsicherheits-
 | 6.1 | Ausschließlich lokale Verbindungen erlaubt | `ServerOptions::new().reject_remote_clients(true)` sowohl für erste als auch alle Folge-Instanzen (`crates/app-runtime/src/ipc_server.rs`) | Static Source Audit in `security_and_ipc.rs` | [ ] |
 | 6.2 | Begrenzte Frame-Größe gegen Memory-Exhaustion / DoS | `MAX_IPC_FRAME_BYTES` (1 MiB) erzwungen in `read_line_bounded` (Server) und im Native Messaging Host (`stdin`/`stdout`) | Test mit überlangem Frame / Multi-Client-Stresstest in `security_and_ipc.rs` | [ ] |
 | 6.3 | Fehlerhafte / ungültige JSON-Nachrichten bringen Server nicht zum Absturz | Strukturierte `ControlResponse::err(...)` Antwort; Pipe-Server akzeptiert weitere Clients | Test in `security_and_ipc.rs` | [ ] |
-| 6.4 | Chrome Native Messaging Manifest beschränkt `allowed_origins` auf die konkrete Extension-ID | Kein Wildcard-Origin in `com.netshield.win.json` | Prüfung von `register-native-host.ps1` | [ ] |
+| 6.4 | Chrome Native Messaging Manifest beschränkt `allowed_origins` auf die konkrete Extension-ID | Kein Wildcard-Origin in `com.nopane.win.json` | Prüfung von `register-native-host.ps1` | [ ] |
 
 ---
 

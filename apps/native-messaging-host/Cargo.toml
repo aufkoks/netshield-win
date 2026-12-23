@@ -1,16 +1,16 @@
 [package]
-name = "netshield-native-host"
+name = "nopane-native-host"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
 description = "Chrome Native Messaging Host (stdio 4-byte LE framing <-> Windows Named Pipe) for Nopane"
 
 [lib]
-name = "netshield_native_host"
+name = "nopane_native_host"
 path = "src/lib.rs"
 
 [[bin]]
-name = "netshield-native-host"
+name = "nopane-native-host"
 path = "src/main.rs"
 
 [dependencies]

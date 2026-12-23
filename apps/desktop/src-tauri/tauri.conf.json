@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Nopane",
   "version": "0.2.0",
-  "identifier": "com.netshield.win",
+  "identifier": "com.nopane.win",
   "build": {
     "beforeDevCommand": "npm --prefix ui run dev",
     "devUrl": "http://127.0.0.1:3000",

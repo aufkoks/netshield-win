@@ -142,7 +142,7 @@ fn build_style_tag(
     hide_selectors: &BTreeSet<String>,
     custom_styles: &[(String, String)],
 ) -> String {
-    let mut css = String::from(r#"<style data-netshield-cosmetic="1">"#);
+    let mut css = String::from(r#"<style data-nopane-cosmetic="1">"#);
 
     if !hide_selectors.is_empty() {
         let selectors: Vec<&str> = hide_selectors.iter().map(|s| s.as_str()).collect();

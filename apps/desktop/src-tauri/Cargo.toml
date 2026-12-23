@@ -1,16 +1,16 @@
 [package]
-name = "netshield-desktop"
+name = "nopane"
 version = "0.2.0"
 edition = "2021"
 description = "Nopane"
 license = "MIT"
 
 [lib]
-name = "netshield_desktop_lib"
+name = "nopane_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
-name = "netshield-desktop"
+name = "nopane"
 path = "src/main.rs"
 
 [features]

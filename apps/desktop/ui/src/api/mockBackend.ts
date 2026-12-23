@@ -65,7 +65,7 @@ const DEFAULTS: AppSettings = {
   browser_only_inspection: true,
   ca_store_scope: "local_machine_root",
   list_update_interval_hours: 24,
-  control_pipe_name: "\\\\.\\pipe\\NetShieldWin-Control",
+  control_pipe_name: "\\\\.\\pipe\\Nopane-Control",
   proxy_override: "",
 };
 
@@ -117,7 +117,7 @@ const status: AppStatus = {
     store_scope: "local_machine_root",
     subject: "CN=Nopane Local Root CA",
     thumbprint_sha256: "A7:3F:9C:12:E4:80:5B:19",
-    cert_path: "C:\\Users\\Demo\\AppData\\Local\\NetShieldWin\\ca\\netshield-root-ca.cer",
+    cert_path: "C:\\Users\\Demo\\AppData\\Local\\Nopane\\data\\ca\\nopane-root-ca.cer",
     not_after: null,
     requires_uac_for_store_ops: true,
   },

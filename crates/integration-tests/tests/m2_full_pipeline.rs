@@ -36,7 +36,7 @@ use uuid::Uuid;
 use win_sysproxy::InMemoryProxyManager;
 
 fn make_temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("netshield-m2-{label}-{}", Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("nopane-m2-{label}-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -247,7 +247,7 @@ async fn brave_adblock_engine_easylist_hosts_exceptions_and_user_rules_e2e() {
         resp.status_line
     );
     assert_eq!(
-        resp.headers.get("x-netshield-blocked").map(String::as_str),
+        resp.headers.get("x-nopane-blocked").map(String::as_str),
         Some("1")
     );
 
@@ -376,7 +376,7 @@ async fn cosmetic_html_injection_plain_gzip_content_length_and_domain_disable_e2
     assert!(status.cosmetic_filtering_enabled);
     let proxy_port = status.bind_addr.unwrap().port();
 
-    // 1. Plain text/html -> <style data-netshield-cosmetic="1"> injiziert & Content-Length exakt aktualisiert
+    // 1. Plain text/html -> <style data-nopane-cosmetic="1"> injiziert & Content-Length exakt aktualisiert
     let plain_req = format!(
         "GET http://127.0.0.1:{upstream_port}/plain HTTP/1.1\r\nHost: 127.0.0.1:{upstream_port}\r\nConnection: close\r\n\r\n"
     );
@@ -395,7 +395,7 @@ async fn cosmetic_html_injection_plain_gzip_content_length_and_domain_disable_e2
     );
     let plain_body = String::from_utf8(plain_resp.body).unwrap();
     assert!(
-        plain_body.contains(r#"<style data-netshield-cosmetic="1">"#),
+        plain_body.contains(r#"<style data-nopane-cosmetic="1">"#),
         "Kosmetischer Style-Tag fehlt in Plain-HTML: {plain_body}"
     );
     assert!(plain_body.contains(".sponsored-banner"));
@@ -429,7 +429,7 @@ async fn cosmetic_html_injection_plain_gzip_content_length_and_domain_disable_e2
     assert_eq!(gzip_cl, gzip_resp.body.len());
     let gzip_body = String::from_utf8(gzip_resp.body).unwrap();
     assert!(
-        gzip_body.contains(r#"<style data-netshield-cosmetic="1">"#),
+        gzip_body.contains(r#"<style data-nopane-cosmetic="1">"#),
         "Kosmetischer Style-Tag fehlt nach Gzip-Dekomprimierung: {gzip_body}"
     );
     assert!(gzip_body.contains(".sponsored-banner"));
@@ -480,7 +480,7 @@ async fn cosmetic_html_injection_plain_gzip_content_length_and_domain_disable_e2
         .unwrap();
     let plain_reenabled = send_http_and_parse(proxy_port, &plain_req).await;
     let plain_reenabled_body = String::from_utf8(plain_reenabled.body).unwrap();
-    assert!(plain_reenabled_body.contains(r#"<style data-netshield-cosmetic="1">"#));
+    assert!(plain_reenabled_body.contains(r#"<style data-nopane-cosmetic="1">"#));
 
     // 6. Globale Deaktivierung via update_settings -> Injektion aus
     let mut settings = ctrl.config().settings;

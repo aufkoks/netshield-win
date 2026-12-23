@@ -16,7 +16,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $RegPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
-$BackupPath = Join-Path $env:LOCALAPPDATA 'NetShieldWin\proxy-backup.json'
+$BackupPath = Join-Path $env:LOCALAPPDATA 'Nopane\data\proxy-backup.json'
 
 if ($PSCmdlet.ShouldProcess($RegPath, 'Set ProxyEnable = 0')) {
     Set-ItemProperty -Path $RegPath -Name 'ProxyEnable' -Value 0 -Type DWord

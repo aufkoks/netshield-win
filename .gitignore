@@ -11,4 +11,6 @@
 *.pfx
 *.p12
 proxy-backup.json
+*.xpi
 .DS_Store
+*.tsbuildinfo

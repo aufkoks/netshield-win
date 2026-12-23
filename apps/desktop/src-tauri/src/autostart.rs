@@ -3,10 +3,8 @@ use std::path::Path;
 use winreg::enums::HKEY_CURRENT_USER;
 use winreg::RegKey;
 
-const RUN_SUBKEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-/// Alter Name der App. Er bleibt, damit ein eingeschalteter Autostart (auch der im Task-Manager
-/// gemerkte Zustand) die Umbenennung übersteht.
-const VALUE_NAME: &str = "NetShieldWin";
+pub(crate) const RUN_SUBKEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+pub(crate) const VALUE_NAME: &str = "Nopane";
 
 /// Formatiert den HKCU-Run-Eintrag so, dass Leerzeichen im Pfad sicher gequotet sind
 /// und Nopane beim Windows-Start minimiert im System-Tray startet.
@@ -19,7 +17,7 @@ fn exe_from_command(command: &str) -> Option<&Path> {
     command.strip_prefix('"')?.split_once('"').map(|(exe, _)| Path::new(exe))
 }
 
-/// Zeigt der Autostart auf eine nicht mehr vorhandene Datei (Umbenennung, neuer Installationsort),
+/// Zeigt der Autostart auf eine nicht mehr vorhandene Datei (neuer Installationsort),
 /// wird er auf die laufende App umgestellt.
 pub fn repair_autostart() -> Result<(), String> {
     let command: Result<String, _> = RegKey::predef(HKEY_CURRENT_USER)
@@ -76,11 +74,11 @@ mod tests {
 
     #[test]
     fn autostart_command_quotes_spaces_and_passes_minimized_flag() {
-        let path = PathBuf::from(r"C:\Program Files\Nopane\netshield-desktop.exe");
+        let path = PathBuf::from(r"C:\Program Files\Nopane\nopane.exe");
         let cmd = format_autostart_command(&path);
         assert_eq!(
             cmd,
-            r#""C:\Program Files\Nopane\netshield-desktop.exe" --minimized"#
+            r#""C:\Program Files\Nopane\nopane.exe" --minimized"#
         );
         assert_eq!(exe_from_command(&cmd), Some(path.as_path()));
         assert_eq!(exe_from_command("calc.exe"), None);

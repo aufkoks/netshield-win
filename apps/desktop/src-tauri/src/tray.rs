@@ -12,7 +12,7 @@ use winreg::RegKey;
 
 use crate::state::{DesktopState, TrayMenuRefs};
 
-const TRAY_ID: &str = "netshield-tray";
+const TRAY_ID: &str = "nopane-tray";
 const MENU_STATUS: &str = "tray_status";
 const MENU_TOGGLE_PROTECTION: &str = "tray_toggle_protection";
 const MENU_TOGGLE_PAUSE: &str = "tray_toggle_pause";

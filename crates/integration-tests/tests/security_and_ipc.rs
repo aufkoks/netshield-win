@@ -20,13 +20,13 @@ use uuid::Uuid;
 use win_sysproxy::{InMemoryProxyManager, ProxyBackupStore};
 
 fn make_temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("netshield-sec-{label}-{}", Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("nopane-sec-{label}-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
 fn unique_pipe(label: &str) -> String {
-    format!(r"\\.\pipe\NetShieldWin-Test-{label}-{}", Uuid::new_v4())
+    format!(r"\\.\pipe\Nopane-Test-{label}-{}", Uuid::new_v4())
 }
 
 fn workspace_root() -> PathBuf {

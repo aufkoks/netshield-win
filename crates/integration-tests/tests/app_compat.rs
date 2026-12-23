@@ -33,7 +33,7 @@ use uuid::Uuid;
 use win_sysproxy::InMemoryProxyManager;
 
 fn make_temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("netshield-apps-{label}-{}", Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("nopane-apps-{label}-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -229,7 +229,7 @@ async fn browser_https_pages_are_filtered_and_logged_once() {
 
     let html = proxy.https(port, &proxy.root_ca, get(port)).await.unwrap();
     assert!(
-        html.contains("data-netshield-cosmetic"),
+        html.contains("data-nopane-cosmetic"),
         "Kosmetik fehlt über HTTPS: {html}"
     );
     let events = proxy.events();
@@ -274,7 +274,7 @@ async fn games_and_unknown_programs_keep_their_original_certificate() {
         let proxy = TestProxy::start(process, &upstream_cert).await;
         // Das Programm sieht das echte Server-Zertifikat, nicht das von Nopane.
         let html = proxy.https(port, &upstream_cert, get(port)).await.unwrap();
-        assert!(!html.contains("data-netshield-cosmetic"), "{process}");
+        assert!(!html.contains("data-nopane-cosmetic"), "{process}");
         assert!(
             proxy.https(port, &proxy.root_ca, get(port)).await.is_err(),
             "{process}"

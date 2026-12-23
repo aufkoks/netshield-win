@@ -400,16 +400,16 @@ pub fn default_filter_lists() -> Vec<FilterListEntry> {
     ]
 }
 
-/// Standard-Datenverzeichnis: `%LOCALAPPDATA%\NetShieldWin`.
+/// Standard-Datenverzeichnis: `%LOCALAPPDATA%\Nopane\data`.
 pub fn default_app_data_dir() -> PathBuf {
     if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
-        PathBuf::from(local_app_data).join("NetShieldWin")
+        PathBuf::from(local_app_data).join("Nopane").join("data")
     } else if let Ok(home) = std::env::var("USERPROFILE") {
         PathBuf::from(home)
             .join("AppData")
             .join("Local")
-            .join("NetShieldWin")
+            .join("Nopane").join("data")
     } else {
-        std::env::temp_dir().join("NetShieldWin")
+        std::env::temp_dir().join("Nopane").join("data")
     }
 }

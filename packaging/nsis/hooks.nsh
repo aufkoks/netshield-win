@@ -20,13 +20,13 @@
 ;   4. Optionale Bereinigung der HKCU Native-Messaging-Host-Registrierung.
 ; ============================================================================
 ;
-; Uebernahme aus NetShieldWin (bis 0.1.x):
-;   Die App hiess frueher NetShieldWin und lag in %LOCALAPPDATA%\NetShieldWin, also im selben
-;   Ordner wie die Einstellungen. Der Installer entfernt nur die alten Programmdateien.
-;   Datenordner, Autostart-Eintrag und Native-Messaging-Name behalten ihre alten Kennungen.
+; Uebernahme aus Version 0.1.x, die noch anders hiess:
+;   Sie lag im selben Ordner wie ihre Einstellungen. Der Installer entfernt nur die alten
+;   Programmdateien. Einstellungen und Autostart uebernimmt die App beim ersten Start (umzug.rs).
 ; ============================================================================
 
 !define LEGACY_NAME "NetShieldWin"
+!define DATA_DIR "$LOCALAPPDATA\Nopane\data"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define INET_KEY "Software\Microsoft\Windows\CurrentVersion\Internet Settings"
 
@@ -52,6 +52,13 @@
     ${EndIf}
     !insertmacro SetShortcutTarget "${to}" "$INSTDIR\${MAINBINARYNAME}.exe"
   ${EndIf}
+!macroend
+
+!macro DeleteNativeHost name
+  DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\${name}"
+  DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\${name}"
+  DeleteRegKey HKCU "Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\${name}"
+  DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\${name}"
 !macroend
 
 !macro NSIS_HOOK_PREINSTALL
@@ -96,8 +103,11 @@
 !macro NSIS_HOOK_POSTINSTALL
   ; Lief die App noch, wurde sie eben beendet und ihr Proxy ist tot. Das Backup zeigt, dass er aktiv war.
   ${If} ${FileExists} "$LOCALAPPDATA\${LEGACY_NAME}\proxy-backup.json"
+  ${OrIf} ${FileExists} "${DATA_DIR}\proxy-backup.json"
     !insertmacro DisableLocalProxy
   ${EndIf}
+
+  !insertmacro DeleteNativeHost "com.netshield.win"
 
   !insertmacro MoveLegacyShortcut "$DESKTOP\${LEGACY_NAME}.lnk" "$DESKTOP\${PRODUCTNAME}.lnk"
   !insertmacro MoveLegacyShortcut "$SMPROGRAMS\${LEGACY_NAME}.lnk" "$SMPROGRAMS\${PRODUCTNAME}.lnk"
@@ -119,11 +129,10 @@
   !insertmacro DisableLocalProxy
 
   ${If} $UpdateMode <> 1
+    DeleteRegValue HKCU "${RUN_KEY}" "Nopane"
     DeleteRegValue HKCU "${RUN_KEY}" "${LEGACY_NAME}"
-    DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\com.netshield.win"
-    DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\com.netshield.win"
-    DeleteRegKey HKCU "Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.netshield.win"
-    DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\com.netshield.win"
+    !insertmacro DeleteNativeHost "com.nopane.win"
+    !insertmacro DeleteNativeHost "com.netshield.win"
 
     ${IfNot} ${Silent}
       MessageBox MB_YESNO|MB_ICONQUESTION \
@@ -139,11 +148,12 @@
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
   ${AndIfNot} ${Silent}
-  ${AndIf} ${FileExists} "$LOCALAPPDATA\${LEGACY_NAME}\*.*"
+  ${AndIf} ${FileExists} "${DATA_DIR}\*.*"
     MessageBox MB_YESNO|MB_ICONQUESTION \
-      "Sollen auch die Nopane-Einstellungen, Filterlisten und der Zertifikatsschluessel geloescht werden?$\r$\n$\r$\n$LOCALAPPDATA\${LEGACY_NAME}" \
+      "Sollen auch die Nopane-Einstellungen, Filterlisten und der Zertifikatsschluessel geloescht werden?$\r$\n$\r$\n${DATA_DIR}" \
       IDNO _ns_keep_data
-    RMDir /r "$LOCALAPPDATA\${LEGACY_NAME}"
+    RMDir /r "${DATA_DIR}"
+    RMDir "$LOCALAPPDATA\Nopane"
     _ns_keep_data:
   ${EndIf}
 !macroend
