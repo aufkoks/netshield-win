@@ -35,7 +35,7 @@ impl DefaultBypassPolicy {
     /// - `*.example.com` matches both `sub.example.com`, `a.b.example.com`, AND apex `example.com`.
     /// - General `*` wildcards (e.g. `api-*.bank.de`) use glob matching.
     /// - Plain domain `example.com` matches `example.com` and any subdomain `*.example.com`.
-    pub(crate) fn matches_pattern(host: &str, pattern: &str) -> bool {
+    pub fn matches_pattern(host: &str, pattern: &str) -> bool {
         let p = Self::normalize(pattern);
         if p.is_empty() || host.is_empty() {
             return false;

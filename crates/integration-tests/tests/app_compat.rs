@@ -239,6 +239,14 @@ async fn browser_https_pages_are_filtered_and_logged_once() {
     assert_eq!(events[0].process.as_deref(), Some("chrome.exe"));
     assert!(events[0].cosmetic_applied);
 
+    // Über einen Service Worker geladene Seiten sind für den Browser kein `document` mehr.
+    let mut via_worker = get(port);
+    let headers = via_worker.headers_mut();
+    headers.insert("sec-fetch-dest", "empty".parse().unwrap());
+    headers.insert("sec-fetch-mode", "navigate".parse().unwrap());
+    let html = proxy.https(port, &proxy.root_ca, via_worker).await.unwrap();
+    assert!(html.contains("data-nopane-cosmetic"), "{html}");
+
     // Großer Upload ohne Content-Length: wird durchgestreamt und kommt vollständig an.
     let chunks = (0..64).map(|_| Ok(Frame::data(Bytes::from(vec![7u8; 32 * 1024]))));
     let upload = Request::builder()

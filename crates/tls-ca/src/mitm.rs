@@ -783,10 +783,11 @@ fn build_upstream_request(
 
 /// Seitenaufrufe (Hauptdokument oder Frame), keine Skript-Abrufe.
 fn is_document(headers: &hyper::HeaderMap) -> bool {
-    headers
-        .get("sec-fetch-dest")
-        .and_then(|v| v.to_str().ok())
-        .is_none_or(|dest| matches!(dest, "document" | "iframe" | "frame"))
+    let header = |name| headers.get(name).and_then(|v| v.to_str().ok());
+    // Lädt ein Service Worker die Seite, meldet der Browser `empty` statt `document`.
+    header("sec-fetch-mode") == Some("navigate")
+        || header("sec-fetch-dest")
+            .is_none_or(|dest| matches!(dest, "document" | "iframe" | "frame"))
 }
 
 pub(crate) fn is_upgrade_request(headers: &hyper::HeaderMap) -> bool {

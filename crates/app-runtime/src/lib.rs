@@ -422,6 +422,22 @@ impl RuntimeController {
         };
         self.filter_engine.set_user_rules(rules)
     }
+
+    /// Hebt für eine Webseite jede Ausnahme auf, auch die einer übergeordneten Domain. Sonst
+    /// bliebe `www.example.com` ausgenommen, solange es einen Eintrag für `example.com` gibt.
+    async fn stop_bypassing_site(&self, site: &str) -> Result<(), ContractError> {
+        let host = normalize_domain(site);
+        let covering: Vec<String> = effective_bypass_entries(&self.config())
+            .into_iter()
+            .filter(|e| e.enabled && tls_ca::DefaultBypassPolicy::matches_pattern(&host, &e.pattern))
+            .map(|e| e.pattern)
+            .collect();
+        for pattern in covering {
+            self.remove_bypass_domain(&pattern).await?;
+        }
+        // Räumt auch eine automatisch gelernte Ausnahme für genau diese Adresse weg.
+        self.remove_bypass_domain(&host).await
+    }
 }
 
 #[async_trait]
@@ -925,7 +941,7 @@ impl AppController for RuntimeController {
                 Ok(ControlPayload::Ack)
             }
             ControlCommand::RemoveBypassDomain { domain } => {
-                self.remove_bypass_domain(&domain).await?;
+                self.stop_bypassing_site(&domain).await?;
                 Ok(ControlPayload::Ack)
             }
             ControlCommand::SetDomainCosmeticDisabled { domain, disabled } => {

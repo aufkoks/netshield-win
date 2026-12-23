@@ -17,7 +17,7 @@ use std::time::Duration;
 use app_runtime::{RuntimeController, RuntimeOptions};
 use bytes::Bytes;
 use contracts::{
-    AppConfig, AppController, CaStoreScope, CertAuthority, LoopbackAddr, TlsDecision,
+    AppConfig, AppController, CaStoreScope, CertAuthority, ControlCommand, LoopbackAddr, TlsDecision,
     TrafficDisposition, UserRule, UserRuleKind,
 };
 use flate2::read::GzDecoder;
@@ -545,6 +545,26 @@ async fn tls_bypass_policy_and_ca_init_status_in_temp_dir() {
         .await
         .unwrap();
     assert!(!ctrl.domain_stats("my-pinned-app.example").is_bypassed);
+
+    // Der Schalter in der Erweiterung kennt nur die geöffnete Seite. Er muss auch Ausnahmen
+    // aufheben, die von einer übergeordneten Domain kommen, eigene wie mitgelieferte.
+    ctrl.add_bypass_domain("*.twitch.tv").await.unwrap();
+    for site in ["www.twitch.tv", "www.paypal.com"] {
+        assert!(ctrl.domain_stats(site).is_bypassed, "{site}");
+        ctrl.handle_control_command(ControlCommand::RemoveBypassDomain {
+            domain: site.to_string(),
+        })
+        .await
+        .unwrap();
+        assert!(!ctrl.domain_stats(site).is_bypassed, "{site} bleibt ausgenommen");
+    }
+    assert!(ctrl.domain_stats("irc.chat.twitch.tv").is_bypassed);
+
+    // Die Liste in der App entfernt dagegen genau den gewählten Eintrag.
+    ctrl.add_bypass_domain("firma.example").await.unwrap();
+    ctrl.add_bypass_domain("www.firma.example").await.unwrap();
+    ctrl.remove_bypass_domain("www.firma.example").await.unwrap();
+    assert!(ctrl.domain_stats("firma.example").is_bypassed);
 
     ctrl.shutdown().await.unwrap();
 
