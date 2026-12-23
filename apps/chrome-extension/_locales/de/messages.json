@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Steuert NetShieldWin direkt im Browser: Schutz pausieren, Werbung pro Seite erlauben und sehen, was blockiert wurde."
+    "message": "Steuert Nopane direkt im Browser: Schutz pausieren, Werbung pro Seite erlauben und sehen, was blockiert wurde."
   },
   "on": {
     "message": "Alles sauber"
@@ -87,7 +87,7 @@
     "message": "Öffne eine Webseite, um sie hier zu steuern."
   },
   "offline": {
-    "message": "NetShieldWin läuft nicht"
+    "message": "Nopane läuft nicht"
   },
   "offlineHint": {
     "message": "Starte das Programm auf deinem PC. Die Verbindung kommt dann von selbst zurück."
@@ -96,7 +96,7 @@
     "message": "Noch nicht verbunden"
   },
   "notConnectedHint": {
-    "message": "Öffne NetShieldWin, gehe zu Einstellungen und klicke bei „Browser-Erweiterung“ auf „Einrichten“."
+    "message": "Öffne Nopane, gehe zu Einstellungen und klicke bei „Browser-Erweiterung“ auf „Einrichten“."
   },
   "retry": {
     "message": "Erneut verbinden"

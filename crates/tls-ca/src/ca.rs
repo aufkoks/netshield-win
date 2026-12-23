@@ -31,8 +31,8 @@ use crate::win_security::{
 };
 use crate::win_store::{CaStoreBackend, WindowsCertStore};
 
-pub const CA_SUBJECT_CN: &str = "NetShieldWin Local Root CA";
-pub const CA_SUBJECT_DISPLAY: &str = "CN=NetShieldWin Local Root CA, O=NetShieldWin";
+pub const CA_SUBJECT_CN: &str = "Nopane Local Root CA";
+pub const CA_SUBJECT_DISPLAY: &str = "CN=Nopane Local Root CA, O=Nopane";
 pub const ROOT_CA_DER_FILE: &str = "root-ca.cer";
 pub const ROOT_CA_PEM_FILE: &str = "root-ca.pem";
 pub const ROOT_CA_KEY_DPAPI_FILE: &str = "root-ca.key.dpapi";
@@ -346,7 +346,7 @@ impl LocalCertAuthority {
         let mut params = CertificateParams::default();
         params.distinguished_name = DistinguishedName::new();
         params.distinguished_name.push(DnType::CommonName, CA_SUBJECT_CN);
-        params.distinguished_name.push(DnType::OrganizationName, "NetShieldWin");
+        params.distinguished_name.push(DnType::OrganizationName, "Nopane");
         params.is_ca = IsCa::Ca(BasicConstraints::Constrained(0));
         params.key_usages = vec![
             KeyUsagePurpose::KeyCertSign,
@@ -368,7 +368,7 @@ impl LocalCertAuthority {
         // Encrypt private key with Windows DPAPI (CurrentUser scope ONLY).
         let mut key_pem = key_pair.serialize_pem();
         let encrypted_key =
-            dpapi_protect_current_user(key_pem.as_bytes(), "NetShieldWin Local Root CA Private Key")?;
+            dpapi_protect_current_user(key_pem.as_bytes(), "Nopane Local Root CA Private Key")?;
         key_pem.zeroize();
 
         // Persist public cert (DER + PEM) and DPAPI-encrypted private key.

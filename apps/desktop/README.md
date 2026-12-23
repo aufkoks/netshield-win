@@ -1,6 +1,6 @@
-# `apps/desktop` — NetShieldWin Desktop (Tauri v2 + Next.js)
+# `apps/desktop` — Nopane Desktop (Tauri v2 + Next.js)
 
-Windows-native Desktop-App für **NetShieldWin** mit System-Tray-Integration, automatischer Proxy-Lebenszyklus-Absicherung (`WM_QUERYENDSESSION`/`WM_ENDSESSION` + `RunEvent::Exit`) und einer Oberfläche im Liquid-Glass-Design (Next.js App Router Static Export + Mantine v8).
+Windows-native Desktop-App für **Nopane** mit System-Tray-Integration, automatischer Proxy-Lebenszyklus-Absicherung (`WM_QUERYENDSESSION`/`WM_ENDSESSION` + `RunEvent::Exit`) und einer Oberfläche im Liquid-Glass-Design (Next.js App Router Static Export + Mantine v8).
 
 ## Struktur
 
@@ -12,7 +12,7 @@ Windows-native Desktop-App für **NetShieldWin** mit System-Tray-Integration, au
   - `tauri.conf.json`: `frontendDist: "../ui/out"`, `devUrl: "http://127.0.0.1:3000"`, Next.js-kompatible CSP (`script-src 'self' 'unsafe-inline'`).
 - `apps/desktop/ui/` — Frontend-Dashboard (Next.js 15 App Router Static Export + React 19 + TypeScript + Mantine v8 + PostCSS):
   - Design, Seiten und Sprachen: siehe Abschnitt 5 in [`ARCHITECTURE.md`](../../ARCHITECTURE.md).
-  - Globaler `NetShieldProvider` im Root-Layout (`src/app/layout.tsx`) hält Zustand und Tauri-Ereignisse über alle Seiten hinweg.
+  - Globaler `NopaneProvider` im Root-Layout (`src/app/layout.tsx`) hält Zustand und Tauri-Ereignisse über alle Seiten hinweg.
   - Vollständiger interaktiver Mock-Fallback ohne `window.__TAURI_INTERNALS__`.
 
 ## Build & Verifikation (PowerShell 5.1)

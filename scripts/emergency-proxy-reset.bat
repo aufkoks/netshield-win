@@ -1,6 +1,6 @@
 @echo off
 setlocal
-echo NetShieldWin Notfall-Proxy-Reset wird ausgefuehrt...
+echo Nopane Notfall-Proxy-Reset wird ausgefuehrt...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0emergency-proxy-reset.ps1"
 if errorlevel 1 (
     echo FEHLER beim Zuruecksetzen des Systemproxys.

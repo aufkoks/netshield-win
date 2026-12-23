@@ -380,7 +380,7 @@ impl DecryptedHttpBridge for ClientBridge {
                     ),
                     ("x-netshield-blocked".to_string(), "1".to_string()),
                 ],
-                body: b"Blocked by NetShieldWin".to_vec(),
+                body: b"Blocked by Nopane".to_vec(),
             });
         }
         // 100 = weiterleiten; protokolliert wird in `complete_request`.
@@ -547,7 +547,7 @@ pub fn blocked_response() -> Response<ProxyBody> {
         .status(StatusCode::FORBIDDEN)
         .header(CONTENT_TYPE, "text/plain; charset=utf-8")
         .header("x-netshield-blocked", "1")
-        .body(full_body(Bytes::from_static(b"Blocked by NetShieldWin")))
+        .body(full_body(Bytes::from_static(b"Blocked by Nopane")))
         .unwrap()
 }
 

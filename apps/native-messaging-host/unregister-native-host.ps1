@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Entfernt die HKCU-Registrierung des NetShieldWin Native Messaging Hosts (ohne Admin-Rechte).
+    Entfernt die HKCU-Registrierung des Nopane Native Messaging Hosts (ohne Admin-Rechte).
 .DESCRIPTION
     Loescht die HKCU-Registry-Eintraege fuer Google Chrome, Microsoft Edge und Brave sowie
     optional das erzeugte Native-Messaging-Manifest (com.netshield.win.json).
@@ -62,4 +62,4 @@ foreach ($Path in @($ManifestPath, $FirefoxManifestPath)) {
     }
 }
 
-Write-Host "NetShieldWin Native Messaging Host ($HostName) fuer [$($Browsers -join ', ')] deregistriert." -ForegroundColor Green
+Write-Host "Nopane Native Messaging Host ($HostName) fuer [$($Browsers -join ', ')] deregistriert." -ForegroundColor Green

@@ -171,7 +171,7 @@ impl ListUpdater {
             .no_proxy()
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(REQUEST_TIMEOUT)
-            .user_agent(concat!("NetShieldWin/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("Nopane/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| {
                 ContractError::FilterError(format!("Failed to initialize HTTP list client: {e}"))

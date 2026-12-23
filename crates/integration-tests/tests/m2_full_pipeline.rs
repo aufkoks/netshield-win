@@ -186,7 +186,7 @@ async fn start_mock_content_upstream(
 #[tokio::test]
 async fn brave_adblock_engine_easylist_hosts_exceptions_and_user_rules_e2e() {
     let list_text = [
-        "! Title: NetShieldWin M2 Integration Test List",
+        "! Title: Nopane M2 Integration Test List",
         "0.0.0.0 hosts-ad-m2.example.test",
         "||easylist-ad-m2.example.test^",
         "/blocked-path/*",
@@ -332,7 +332,7 @@ async fn brave_adblock_engine_easylist_hosts_exceptions_and_user_rules_e2e() {
 
 #[tokio::test]
 async fn cosmetic_html_injection_plain_gzip_content_length_and_domain_disable_e2e() {
-    let original_html = r#"<!doctype html><html><head><title>NetShield M2</title></head><body><div class="sponsored-banner">AD</div><div id="ad-overlay">POPUP</div><p>Clean Content</p></body></html>"#;
+    let original_html = r#"<!doctype html><html><head><title>Nopane M2</title></head><body><div class="sponsored-banner">AD</div><div id="ad-overlay">POPUP</div><p>Clean Content</p></body></html>"#;
 
     let (upstream_port, _hits, upstream_task) =
         start_mock_content_upstream(original_html.to_string()).await;

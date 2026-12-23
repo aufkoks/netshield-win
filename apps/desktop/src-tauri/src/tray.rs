@@ -7,6 +7,8 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Wry};
 use tracing::{info, warn};
+use winreg::enums::HKEY_CURRENT_USER;
+use winreg::RegKey;
 
 use crate::state::{DesktopState, TrayMenuRefs};
 
@@ -43,7 +45,7 @@ static LANGUAGES: [TrayTexts; 6] = [
         turn_on: "Schutz einschalten",
         pause: "5 Minuten pausieren",
         resume: "Schutz fortsetzen",
-        open: "NetShieldWin öffnen",
+        open: "Nopane öffnen",
         quit: "Beenden",
     },
     TrayTexts {
@@ -55,7 +57,7 @@ static LANGUAGES: [TrayTexts; 6] = [
         turn_on: "Turn protection on",
         pause: "Pause for 5 minutes",
         resume: "Resume protection",
-        open: "Open NetShieldWin",
+        open: "Open Nopane",
         quit: "Quit",
     },
     TrayTexts {
@@ -67,7 +69,7 @@ static LANGUAGES: [TrayTexts; 6] = [
         turn_on: "Activer la protection",
         pause: "Pause de 5 minutes",
         resume: "Reprendre la protection",
-        open: "Ouvrir NetShieldWin",
+        open: "Ouvrir Nopane",
         quit: "Quitter",
     },
     TrayTexts {
@@ -79,7 +81,7 @@ static LANGUAGES: [TrayTexts; 6] = [
         turn_on: "Activar la protección",
         pause: "Pausar 5 minutos",
         resume: "Reanudar la protección",
-        open: "Abrir NetShieldWin",
+        open: "Abrir Nopane",
         quit: "Salir",
     },
     TrayTexts {
@@ -91,7 +93,7 @@ static LANGUAGES: [TrayTexts; 6] = [
         turn_on: "Włącz ochronę",
         pause: "Wstrzymaj na 5 minut",
         resume: "Wznów ochronę",
-        open: "Otwórz NetShieldWin",
+        open: "Otwórz Nopane",
         quit: "Zakończ",
     },
     TrayTexts {
@@ -103,7 +105,7 @@ static LANGUAGES: [TrayTexts; 6] = [
         turn_on: "Korumayı aç",
         pause: "5 dakika duraklat",
         resume: "Korumayı sürdür",
-        open: "NetShieldWin'i aç",
+        open: "Nopane uygulamasını aç",
         quit: "Çıkış",
     },
 ];
@@ -153,6 +155,29 @@ pub fn refresh_tray_menu(app: &AppHandle<Wry>, status: &AppStatus) {
                 .set_enabled(!matches!(status.mode, ProtectionMode::Stopped));
         }
     };
+}
+
+/// Die Taskleiste hat ein eigenes Farbschema, unabhängig vom Design der Apps.
+pub fn taskbar_is_light() -> bool {
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+        .and_then(|key| key.get_value::<u32, _>("SystemUsesLightTheme"))
+        .is_ok_and(|value| value == 1)
+}
+
+fn tray_icon(light: bool) -> tauri::Result<Image<'static>> {
+    if light {
+        Image::from_bytes(include_bytes!("../icons/tray-schwarz.png"))
+    } else {
+        Image::from_bytes(include_bytes!("../icons/tray-weiss.png"))
+    }
+}
+
+/// Passt das Symbol an, wenn die Taskleiste zwischen hell und dunkel wechselt.
+pub fn refresh_tray_icon(app: &AppHandle<Wry>, light: bool) {
+    if let (Some(tray), Ok(icon)) = (app.tray_by_id(TRAY_ID), tray_icon(light)) {
+        let _ = tray.set_icon(Some(icon));
+    }
 }
 
 /// Initialisiert das native Windows-System-Tray-Icon samt Kontextmenü.
@@ -212,11 +237,9 @@ pub fn setup_tray(app: &AppHandle<Wry>, initial_status: &AppStatus) -> tauri::Re
         };
     }
 
-    let icon = Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
-
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon(icon)
-        .tooltip("NetShieldWin")
+        .icon(tray_icon(taskbar_is_light())?)
+        .tooltip("Nopane")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {

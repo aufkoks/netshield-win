@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { Button, Menu, Switch, Title, VisuallyHidden } from "@mantine/core";
 import { IconBan, IconCertificate, IconPlayerPause, IconPlayerPlay, IconPower } from "@tabler/icons-react";
 import { desktopApi } from "@/api/client";
-import { HISTORY_MINUTES, useNetShield } from "@/components/NetShieldProvider";
+import { HISTORY_MINUTES, useNopane } from "@/components/NopaneProvider";
 import { Card } from "@/components/ui";
 import { useI18n } from "@/i18n";
 import classes from "./OverviewView.module.css";
 
 function Protection() {
-  const { status, run } = useNetShield();
+  const { status, run } = useNopane();
   const { t, time, percent } = useI18n();
   const [busy, setBusy] = useState(false);
   const { mode, proxy_stats: stats } = status;
@@ -112,7 +112,7 @@ function Protection() {
 }
 
 function Certificate() {
-  const { status, run } = useNetShield();
+  const { status, run } = useNopane();
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   if (status.ca_status.installed_in_store) return null;
@@ -141,7 +141,7 @@ function Certificate() {
 
 /** Blockierte Anfragen nach Firma. Alles ohne bekannte Firma steht unter „Andere“. */
 function TopCompanies() {
-  const { status, companies } = useNetShield();
+  const { status, companies } = useNopane();
   const { t, num } = useI18n();
   const top = [...companies].sort((a, b) => b[1] - a[1]).slice(0, 3);
   const others = status.proxy_stats.blocked_requests - top.reduce((sum, [, count]) => sum + count, 0);
@@ -171,7 +171,7 @@ function TopCompanies() {
 }
 
 function History() {
-  const { history } = useNetShield();
+  const { history } = useNopane();
   const { t, num, time } = useI18n();
   const [now, setNow] = useState(() => Math.floor(Date.now() / 60_000));
   const [hover, setHover] = useState<number | null>(null);
@@ -244,7 +244,7 @@ function History() {
 }
 
 export function OverviewView() {
-  const { status } = useNetShield();
+  const { status } = useNopane();
   const { t, num } = useI18n();
 
   return (

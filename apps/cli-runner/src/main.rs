@@ -35,7 +35,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             "--help" | "-h" => {
                 println!(
-                    "NetShieldWin CLI (Meilenstein 1)\n\
+                    "Nopane CLI (Meilenstein 1)\n\
                      Optionen:\n  \
                      --port <port>     Lokaler Loopback-Port auf 127.0.0.1 (Standard: 8888)\n  \
                      --no-sysproxy     Windows-Systemproxy nicht automatisch umschalten\n  \
@@ -73,14 +73,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         addr = ?status.bind_addr,
         system_proxy = status.system_proxy_active,
         rules = status.filter_stats.active_rules,
-        "NetShieldWin M1 läuft — mit Strg+C sauber beenden"
+        "Nopane M1 läuft — mit Strg+C sauber beenden"
     );
 
     if let Err(err) = tokio::signal::ctrl_c().await {
         warn!(error = %err, "Fehler beim Warten auf Strg+C");
     }
 
-    info!("Beende NetShieldWin sauber und stelle Systemproxy wieder her...");
+    info!("Beende Nopane sauber und stelle Systemproxy wieder her...");
     controller.shutdown().await?;
     Ok(())
 }

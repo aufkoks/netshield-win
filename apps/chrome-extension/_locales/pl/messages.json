@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Steruj NetShieldWin z przeglądarki: wstrzymaj ochronę, zezwól na reklamy i zobacz, co zablokowano."
+    "message": "Steruj Nopane z przeglądarki: wstrzymaj ochronę, zezwól na reklamy i zobacz, co zablokowano."
   },
   "on": {
     "message": "Wszystko czyste"
@@ -87,7 +87,7 @@
     "message": "Otwórz stronę, aby sterować nią tutaj."
   },
   "offline": {
-    "message": "NetShieldWin nie działa"
+    "message": "Nopane nie działa"
   },
   "offlineHint": {
     "message": "Uruchom program na komputerze. Połączenie wróci samo."
@@ -96,7 +96,7 @@
     "message": "Jeszcze nie połączono"
   },
   "notConnectedHint": {
-    "message": "Otwórz NetShieldWin, przejdź do Ustawień i kliknij „Skonfiguruj” obok „Rozszerzenie przeglądarki”."
+    "message": "Otwórz Nopane, przejdź do Ustawień i kliknij „Skonfiguruj” obok „Rozszerzenie przeglądarki”."
   },
   "retry": {
     "message": "Połącz ponownie"

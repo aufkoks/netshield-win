@@ -105,19 +105,19 @@ pub fn parse_semver(raw: &str) -> Option<Version> {
     Version::parse(trimmed).ok()
 }
 
-/// Extrahiert SemVer aus Installer-Dateinamen wie `NetShieldWin_0.2.0_x64-setup.exe`.
+/// Extrahiert SemVer aus Installer-Dateinamen wie `Nopane_0.2.0_x64-setup.exe`.
 pub fn parse_version_from_installer_name(file_name: &str) -> Option<Version> {
     if !is_allowed_installer_name(file_name) {
         return None;
     }
-    let rest = file_name.strip_prefix("NetShieldWin_")?;
+    let rest = file_name.strip_prefix("Nopane_")?;
     let ver_part = rest.split('_').next()?;
     parse_semver(ver_part)
 }
 
-/// Sicherheitsprüfung: erlaubt ausschließlich `.exe` oder `.msi` mit Präfix `NetShieldWin`.
+/// Sicherheitsprüfung: erlaubt ausschließlich `.exe` oder `.msi` mit Präfix `Nopane`.
 pub fn is_allowed_installer_name(file_name: &str) -> bool {
-    let valid_prefix = file_name.starts_with("NetShieldWin");
+    let valid_prefix = file_name.starts_with("Nopane");
     let lower = file_name.to_ascii_lowercase();
     let valid_ext = lower.ends_with(".exe") || lower.ends_with(".msi");
     let no_traversal = !file_name.contains('/') && !file_name.contains('\\') && !file_name.contains("..");
@@ -187,7 +187,7 @@ pub fn verify_file_sha256(path: &Path, expected_sha256: &str) -> Result<(), Stri
     Ok(())
 }
 
-/// Durchsucht einen lokalen/Netzwerk-Release-Ordner nach dem neuesten `NetShieldWin_<ver>_x64-setup.exe`
+/// Durchsucht einen lokalen/Netzwerk-Release-Ordner nach dem neuesten `Nopane_<ver>_x64-setup.exe`
 /// (bzw. `.msi`) und liest optional `SHA256SUMS.txt` aus dem Ordner oder Elternordner.
 pub fn check_local_dir_update(
     dir: &Path,
@@ -247,7 +247,7 @@ pub fn check_local_dir_update(
             expected_sha256: None,
             release_notes: None,
             message: format!(
-                "Kein NetShieldWin-Installer in '{}' gefunden.",
+                "Kein Nopane-Installer in '{}' gefunden.",
                 dir.display()
             ),
         });
@@ -316,7 +316,7 @@ fn build_http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .no_proxy()
         .timeout(Duration::from_secs(30))
-        .user_agent(format!("NetShieldWin/{CURRENT_APP_VERSION}"))
+        .user_agent(format!("Nopane/{CURRENT_APP_VERSION}"))
         .build()
         .map_err(|e| format!("HTTP-Client konnte nicht erstellt werden: {e}"))
 }
@@ -394,7 +394,7 @@ pub async fn check_remote_update(
         if let Some(direct_url) = payload.url {
             let inferred_name = payload
                 .asset_name
-                .unwrap_or_else(|| format!("NetShieldWin_{latest_ver}_x64-setup.exe"));
+                .unwrap_or_else(|| format!("Nopane_{latest_ver}_x64-setup.exe"));
             if is_allowed_installer_name(&inferred_name) {
                 chosen_name = Some(inferred_name);
                 chosen_url = Some(direct_url);
@@ -586,30 +586,32 @@ mod tests {
         assert_eq!(parse_semver("v0.2.0").unwrap(), Version::new(0, 2, 0));
         assert_eq!(parse_semver("1.3.4").unwrap(), Version::new(1, 3, 4));
         assert_eq!(
-            parse_version_from_installer_name("NetShieldWin_0.2.0_x64-setup.exe").unwrap(),
+            parse_version_from_installer_name("Nopane_0.2.0_x64-setup.exe").unwrap(),
             Version::new(0, 2, 0)
         );
         assert_eq!(
-            parse_version_from_installer_name("NetShieldWin_0.3.1_x64_en-US.msi").unwrap(),
+            parse_version_from_installer_name("Nopane_0.3.1_x64_en-US.msi").unwrap(),
             Version::new(0, 3, 1)
         );
         assert!(parse_version_from_installer_name("evil.exe").is_none());
-        assert!(!is_allowed_installer_name("NetShieldWin_0.2.0.bat"));
-        assert!(!is_allowed_installer_name("../NetShieldWin_0.2.0.exe"));
+        // Die Kopie für NetShieldWin 0.1.x im selben Release überspringt Nopane.
+        assert!(!is_allowed_installer_name("NetShieldWin_0.2.0_x64-setup.exe"));
+        assert!(!is_allowed_installer_name("Nopane_0.2.0.bat"));
+        assert!(!is_allowed_installer_name("../Nopane_0.2.0.exe"));
     }
 
     #[test]
     fn parses_sha256sums_and_verifies_hash() {
         let dir = std::env::temp_dir().join(format!("netshield-updater-sha-{}", Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("NetShieldWin_0.2.0_x64-setup.exe");
+        let file = dir.join("Nopane_0.2.0_x64-setup.exe");
         std::fs::write(&file, b"fake-installer-bytes").unwrap();
         let hash = compute_file_sha256(&file).unwrap();
 
         let sums = format!(
-            "# comment\n{hash}  installers/NetShieldWin_0.2.0_x64-setup.exe\n"
+            "# comment\n{hash}  installers/Nopane_0.2.0_x64-setup.exe\n"
         );
-        let parsed = find_sha256_in_sums(&sums, "NetShieldWin_0.2.0_x64-setup.exe").unwrap();
+        let parsed = find_sha256_in_sums(&sums, "Nopane_0.2.0_x64-setup.exe").unwrap();
         assert_eq!(parsed, hash);
         assert!(verify_file_sha256(&file, &parsed).is_ok());
         assert!(verify_file_sha256(&file, &"0".repeat(64)).is_err());
@@ -623,9 +625,9 @@ mod tests {
         let installers = root.join("installers");
         std::fs::create_dir_all(&installers).unwrap();
 
-        let old_exe = installers.join("NetShieldWin_0.1.0_x64-setup.exe");
-        let new_exe = installers.join("NetShieldWin_0.2.5_x64-setup.exe");
-        let new_msi = installers.join("NetShieldWin_0.2.5_x64_en-US.msi");
+        let old_exe = installers.join("Nopane_0.1.0_x64-setup.exe");
+        let new_exe = installers.join("Nopane_0.2.5_x64-setup.exe");
+        let new_msi = installers.join("Nopane_0.2.5_x64_en-US.msi");
         std::fs::write(&old_exe, b"old").unwrap();
         std::fs::write(&new_exe, b"new-setup").unwrap();
         std::fs::write(&new_msi, b"new-msi").unwrap();
@@ -633,7 +635,7 @@ mod tests {
         let new_hash = compute_file_sha256(&new_exe).unwrap();
         std::fs::write(
             root.join("SHA256SUMS.txt"),
-            format!("{new_hash}  installers\\NetShieldWin_0.2.5_x64-setup.exe\n"),
+            format!("{new_hash}  installers\\Nopane_0.2.5_x64-setup.exe\n"),
         )
         .unwrap();
 
@@ -642,7 +644,7 @@ mod tests {
         assert_eq!(res.latest_version.as_deref(), Some("0.2.5"));
         assert_eq!(
             res.asset_name.as_deref(),
-            Some("NetShieldWin_0.2.5_x64-setup.exe")
+            Some("Nopane_0.2.5_x64-setup.exe")
         );
         assert_eq!(res.expected_sha256.as_deref(), Some(new_hash.as_str()));
 

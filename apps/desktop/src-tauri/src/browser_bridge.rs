@@ -1,4 +1,4 @@
-//! Verbindet die Browser-Erweiterung mit NetShieldWin: meldet den Native-Messaging-Host im
+//! Verbindet die Browser-Erweiterung mit Nopane: meldet den Native-Messaging-Host im
 //! Benutzerprofil an (HKCU, ohne Admin-Rechte) und öffnet Browser und Erweiterungsordner.
 
 use std::os::windows::process::CommandExt;
@@ -19,7 +19,7 @@ pub const CHROMIUM_EXTENSION_ID: &str = "fkhmbdcapnjahcnmigkbljfconapjbeb";
 pub const FIREFOX_EXTENSION_ID: &str = "erweiterung@netshieldwin.local";
 
 /// Von Mozilla signiertes Paket; liegt nur bei, wenn es beim Release-Build vorhanden war.
-const FIREFOX_PACKAGE: &str = "netshieldwin-firefox.xpi";
+const FIREFOX_PACKAGE: &str = "nopane-firefox.xpi";
 
 struct Browser {
     id: &'static str,
@@ -192,7 +192,7 @@ fn find_native_host() -> Option<PathBuf> {
 fn native_manifest(host_exe: &Path, firefox: bool) -> Value {
     let mut manifest = json!({
         "name": NATIVE_HOST_NAME,
-        "description": "NetShieldWin",
+        "description": "Nopane",
         "path": host_exe,
         "type": "stdio",
     });
@@ -206,7 +206,7 @@ fn native_manifest(host_exe: &Path, firefox: bool) -> Value {
 
 fn connect(browser: &Browser) -> Result<(), String> {
     let host_exe = find_native_host()
-        .ok_or("netshield-native-host.exe fehlt. Bitte NetShieldWin neu installieren.")?;
+        .ok_or("netshield-native-host.exe fehlt. Bitte Nopane neu installieren.")?;
     let dir = default_app_data_dir().join("native-messaging");
     let suffix = if browser.is_firefox() { ".firefox" } else { "" };
     let path = dir.join(format!("{NATIVE_HOST_NAME}{suffix}.json"));
@@ -219,6 +219,29 @@ fn connect(browser: &Browser) -> Result<(), String> {
         .create_subkey(browser.host_key())
         .and_then(|(key, _)| key.set_value("", &path.as_os_str()))
         .map_err(|e| format!("Anmeldung bei {} fehlgeschlagen: {e}", browser.name))
+}
+
+/// Erneuert Anmeldungen, deren Verbindungsprogramm nicht mehr da ist, etwa weil die App nach der
+/// Umbenennung in einem anderen Ordner liegt.
+pub fn repair_connections() {
+    for browser in BROWSERS.iter() {
+        let manifest: Result<String, _> = RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey(browser.host_key())
+            .and_then(|key| key.get_value(""));
+        if manifest.is_ok_and(|path| host_is_missing(Path::new(&path))) {
+            if let Err(err) = connect(browser) {
+                tracing::warn!(error = %err, browser = browser.name, "Browser-Anmeldung nicht erneuert");
+            }
+        }
+    }
+}
+
+fn host_is_missing(manifest: &Path) -> bool {
+    std::fs::read(manifest)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+        .and_then(|manifest| manifest["path"].as_str().map(|path| !Path::new(path).exists()))
+        .unwrap_or(false)
 }
 
 /// Meldet den Host bei einem Browser an und öffnet alles, was für die Installation nötig ist.
@@ -241,7 +264,7 @@ pub fn install_extension(browser_id: &str) -> Result<(), String> {
         command.arg(package);
     } else {
         let dir = find_extension_dir()
-            .ok_or("Der Ordner mit der Erweiterung fehlt. Bitte NetShieldWin neu installieren.")?;
+            .ok_or("Der Ordner mit der Erweiterung fehlt. Bitte Nopane neu installieren.")?;
         // `/select` zeigt den Ordner selbst an, damit man ihn in den Browser ziehen kann.
         Command::new("explorer.exe")
             .raw_arg(format!("/select,\"{}\"", dir.display()))
@@ -261,7 +284,7 @@ pub fn install_extension(browser_id: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    const HOST: &str = r"C:\NetShieldWin\netshield-native-host.exe";
+    const HOST: &str = r"C:\Nopane\netshield-native-host.exe";
 
     #[test]
     fn manifests_allow_exactly_our_extension() {
@@ -298,5 +321,19 @@ mod tests {
         assert_eq!(find_in_ancestors(&deep, &["x.exe"]), Some(root.join("x.exe")));
         assert_eq!(find_in_ancestors(&deep, &["fehlt.exe"]), None);
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn detects_manifests_that_point_to_a_moved_host() {
+        let dir = std::env::temp_dir().join(format!("nopane-host-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let manifest = dir.join("manifest.json");
+        let host = dir.join("host.exe");
+        std::fs::write(&manifest, native_manifest(&host, false).to_string()).unwrap();
+        assert!(host_is_missing(&manifest));
+        std::fs::write(&host, "").unwrap();
+        assert!(!host_is_missing(&manifest));
+        assert!(!host_is_missing(&dir.join("fehlt.json")));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

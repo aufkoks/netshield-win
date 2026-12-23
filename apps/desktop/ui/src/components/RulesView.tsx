@@ -5,7 +5,7 @@ import { ActionIcon, Button, SegmentedControl, Switch, TextInput, Title } from "
 import { IconArrowRight, IconBan, IconCheck, IconCode, IconPlus, IconTrash, type Icon } from "@tabler/icons-react";
 import { desktopApi } from "@/api/client";
 import { cleanDomain, isDomain } from "@/components/format";
-import { useNetShield } from "@/components/NetShieldProvider";
+import { useNopane } from "@/components/NopaneProvider";
 import { Card, Empty, More, PageHead, Row, Section } from "@/components/ui";
 import { useI18n } from "@/i18n";
 import type { UserRule, UserRuleKind } from "@/types/contracts";
@@ -19,7 +19,7 @@ const KIND_ICONS: Record<UserRuleKind, Icon> = {
 };
 
 function AddRule() {
-  const { run } = useNetShield();
+  const { run } = useNopane();
   const { t } = useI18n();
   const [value, setValue] = useState("");
   const [choice, setChoice] = useState<"allow" | "block" | "leave">("allow");
@@ -99,7 +99,7 @@ function ExpertRule({ save }: { save: (rule: string) => Promise<boolean> }) {
 }
 
 export function RulesView() {
-  const { config, bypass, run } = useNetShield();
+  const { config, bypass, run } = useNopane();
   const { t } = useI18n();
   const rules = config.user_rules;
   const own = bypass.filter((b) => !b.builtin && b.category !== "auto_pinning_fallback");

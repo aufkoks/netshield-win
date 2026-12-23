@@ -62,7 +62,7 @@ impl ProxyServer {
         });
 
         let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
-        info!(%bound_addr, "NetShieldWin HTTP-Proxy gestartet (strikt nur 127.0.0.1)");
+        info!(%bound_addr, "Nopane HTTP-Proxy gestartet (strikt nur 127.0.0.1)");
 
         let task = tokio::spawn(async move {
             loop {

@@ -1,5 +1,5 @@
 ; ============================================================================
-; NetShieldWin — Tauri v2 NSIS Installer & Uninstaller Hooks
+; Nopane — Tauri v2 NSIS Installer & Uninstaller Hooks
 ; ============================================================================
 ; Einbindung in apps/desktop/src-tauri/tauri.conf.json:
 ;
@@ -12,67 +12,138 @@
 ;   }
 ;
 ; Sicherheitsziele beim Deinstallieren:
-;   1. Laufende NetShieldWin-Prozesse sauber beenden, damit ProxyGuard greift.
+;   1. Laufende Nopane-Prozesse sauber beenden, damit ProxyGuard greift.
 ;   2. Windows-Systemproxy (HKCU) fail-safe zuruecksetzen & WinINet refreshen,
 ;      damit der Benutzer niemals ohne Internetzugang verbleibt.
 ;   3. Optionale Deinstallation der lokalen Root-CA aus LocalMachine\ROOT
 ;      (interaktive Rueckfrage, im Silent-Modus uebersprungen).
 ;   4. Optionale Bereinigung der HKCU Native-Messaging-Host-Registrierung.
 ; ============================================================================
+;
+; Uebernahme aus NetShieldWin (bis 0.1.x):
+;   Die App hiess frueher NetShieldWin und lag in %LOCALAPPDATA%\NetShieldWin, also im selben
+;   Ordner wie die Einstellungen. Der Installer entfernt nur die alten Programmdateien.
+;   Datenordner, Autostart-Eintrag und Native-Messaging-Name behalten ihre alten Kennungen.
+; ============================================================================
+
+!define LEGACY_NAME "NetShieldWin"
+!define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
+!define INET_KEY "Software\Microsoft\Windows\CurrentVersion\Internet Settings"
+
+; Schaltet einen auf die App zeigenden Systemproxy ab und informiert laufende Programme.
+; `proxy-backup.json` bleibt liegen: Die App stellt daraus beim Start den alten Zustand her.
+!macro DisableLocalProxy
+  ReadRegStr $4 HKCU "${INET_KEY}" "ProxyServer"
+  StrCpy $5 $4 10
+  ${If} $5 == "127.0.0.1:"
+  ${OrIf} $5 == "http=127.0"
+    WriteRegDWORD HKCU "${INET_KEY}" "ProxyEnable" 0
+    System::Call 'wininet::InternetSetOptionW(p 0, i 39, p 0, i 0)'
+    System::Call 'wininet::InternetSetOptionW(p 0, i 37, p 0, i 0)'
+  ${EndIf}
+!macroend
+
+; Benennt eine alte Verknuepfung um und laesst sie auf die neue App zeigen.
+!macro MoveLegacyShortcut from to
+  ${If} ${FileExists} "${from}"
+    ${If} "${from}" != "${to}"
+      Delete "${to}"
+      Rename "${from}" "${to}"
+    ${EndIf}
+    !insertmacro SetShortcutTarget "${to}" "$INSTDIR\${MAINBINARYNAME}.exe"
+  ${EndIf}
+!macroend
 
 !macro NSIS_HOOK_PREINSTALL
-  ; Vor einem Update/Re-Install sicherstellen, dass kein veralteter Systemproxy aktiv bleibt.
-  DetailPrint "NetShieldWin: Pruefe aktive Instanzen vor der Installation..."
+  ; 1. Alte NSIS-Installation abloesen. Einstellungen, Zertifikat und Autostart bleiben.
+  ReadRegStr $6 HKCU "${WINDOWSUNINSTKEY}\${LEGACY_NAME}" "InstallLocation"
+  ${If} $6 != ""
+    StrCpy $7 $6 1
+    ${If} $7 == '"'
+      StrCpy $6 $6 -1 1
+    ${EndIf}
+    DetailPrint "Nopane: Ersetze ${LEGACY_NAME} in $6..."
+    !insertmacro CheckIfAppIsRunning "$6\netshield-desktop.exe" "${LEGACY_NAME}"
+    ${If} ${FileExists} "$6\uninstall.exe"
+      ; Mit `/UPDATE` bleibt Autostart stehen, `_?=` laesst den Installer auf das Ende warten.
+      ExecWait '"$6\uninstall.exe" /S /UPDATE _?=$6'
+      Delete "$6\uninstall.exe"
+    ${EndIf}
+    DeleteRegKey HKCU "${WINDOWSUNINSTKEY}\${LEGACY_NAME}"
+    ; Nur wenn leer: Meist liegen hier die Einstellungen.
+    RMDir "$6"
+  ${EndIf}
+
+  ; 2. Alte MSI-Installation abloesen (liegt fuer alle Benutzer im System, Windows fragt nach).
+  StrCpy $4 0
+  ${Do}
+    EnumRegKey $5 HKLM "${WINDOWSUNINSTKEY}" $4
+    ${If} $5 == ""
+      ${ExitDo}
+    ${EndIf}
+    ReadRegStr $6 HKLM "${WINDOWSUNINSTKEY}\$5" "DisplayName"
+    ReadRegStr $7 HKLM "${WINDOWSUNINSTKEY}\$5" "Publisher"
+    ${If} $6 == "${LEGACY_NAME}"
+    ${AndIf} $7 == "netshield"
+      DetailPrint "Nopane: Ersetze ${LEGACY_NAME} (MSI)..."
+      ExecWait '"$SYSDIR\msiexec.exe" /X$5 /passive /norestart'
+      ${ExitDo}
+    ${EndIf}
+    IntOp $4 $4 + 1
+  ${Loop}
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  DetailPrint "NetShieldWin: Installation abgeschlossen (Proxy startet erst bei App-Start)."
+  ; Lief die App noch, wurde sie eben beendet und ihr Proxy ist tot. Das Backup zeigt, dass er aktiv war.
+  ${If} ${FileExists} "$LOCALAPPDATA\${LEGACY_NAME}\proxy-backup.json"
+    !insertmacro DisableLocalProxy
+  ${EndIf}
+
+  !insertmacro MoveLegacyShortcut "$DESKTOP\${LEGACY_NAME}.lnk" "$DESKTOP\${PRODUCTNAME}.lnk"
+  !insertmacro MoveLegacyShortcut "$SMPROGRAMS\${LEGACY_NAME}.lnk" "$SMPROGRAMS\${PRODUCTNAME}.lnk"
+  ; Windows merkt sich angeheftete Symbole ueber den Dateinamen, deshalb nur das Ziel aendern.
+  StrCpy $6 "$APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\${LEGACY_NAME}.lnk"
+  !insertmacro MoveLegacyShortcut "$6" "$6"
+
+  ; War Autostart an, startet Windows ab jetzt die neue Datei.
+  ReadRegStr $6 HKCU "${RUN_KEY}" "${LEGACY_NAME}"
+  ${If} $6 != ""
+    WriteRegStr HKCU "${RUN_KEY}" "${LEGACY_NAME}" '"$INSTDIR\${MAINBINARYNAME}.exe" --minimized'
+  ${EndIf}
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
-  ; Beim Update laeuft dieser Deinstaller ebenfalls: Browser-Anmeldung und Zertifikat bleiben dann.
-  DetailPrint "NetShieldWin: Setze Windows-Systemproxy sicherheitshalber zurueck..."
+  ; Beim Update laeuft dieser Deinstaller ebenfalls: Autostart, Browser-Anmeldung und Zertifikat
+  ; bleiben dann.
+  DetailPrint "Nopane: Setze Windows-Systemproxy sicherheitshalber zurueck..."
+  !insertmacro DisableLocalProxy
 
-  ; 1. Falls mitgeliefertes Notfall-Reset-Skript existiert, dieses ausfuehren (inkl. WinINet-Refresh).
-  IfFileExists "$INSTDIR\scripts\emergency-proxy-reset.ps1" 0 _ns_proxy_reset_fallback
-    nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\scripts\emergency-proxy-reset.ps1"'
-    Goto _ns_proxy_reset_done
+  ${If} $UpdateMode <> 1
+    DeleteRegValue HKCU "${RUN_KEY}" "${LEGACY_NAME}"
+    DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\com.netshield.win"
+    DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\com.netshield.win"
+    DeleteRegKey HKCU "Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.netshield.win"
+    DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\com.netshield.win"
 
-_ns_proxy_reset_fallback:
-  ; 2. Fallback: Direkter Registry-Reset + WinINet-Refresh via PowerShell-Einzeiler (ohne Admin-Rechte).
-  nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "$p=''HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings''; Set-ItemProperty -Path $p -Name ProxyEnable -Value 0 -Type DWord -ErrorAction SilentlyContinue; $s=(Get-ItemProperty -Path $p -Name ProxyServer -ErrorAction SilentlyContinue).ProxyServer; if ($s -and ($s.StartsWith(''127.0.0.1:'') -or $s.Contains(''=127.0.0.1:''))) { Remove-ItemProperty -Path $p -Name ProxyServer -ErrorAction SilentlyContinue }; Add-Type -TypeDefinition ''using System; using System.Runtime.InteropServices; public static class W { [DllImport(\"wininet.dll\")] public static extern bool InternetSetOptionW(IntPtr h,int o,IntPtr b,int l); }''; [void][W]::InternetSetOptionW([IntPtr]::Zero,39,[IntPtr]::Zero,0); [void][W]::InternetSetOptionW([IntPtr]::Zero,37,[IntPtr]::Zero,0)"'
-
-_ns_proxy_reset_done:
-  StrCmp $UpdateMode 1 _ns_skip_ca_prompt 0
-  ; 3. Native-Messaging-Host-Eintraege aller Browser unter HKCU bereinigen (falls vorhanden).
-  DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\com.netshield.win"
-  DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\com.netshield.win"
-  DeleteRegKey HKCU "Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.netshield.win"
-  DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\com.netshield.win"
-
-  ; 4. Optional: Root-CA aus LocalMachine\ROOT entfernen (nur bei interaktiver Deinstallation).
-  IfSilent _ns_skip_ca_prompt 0
-    MessageBox MB_YESNO|MB_ICONQUESTION \
-      "Soll das lokale NetShieldWin Root-CA-Zertifikat ebenfalls aus dem Windows-Zertifikatsspeicher (LocalMachine\ROOT) entfernt werden?$\r$\n$\r$\n(Empfohlen bei vollstaendiger Deinstallation; erfordert ggf. UAC-Bestaetigung.)" \
-      IDNO _ns_skip_ca_prompt
-
-    DetailPrint "NetShieldWin: Entferne lokales Root-CA-Zertifikat aus LocalMachine\ROOT..."
-    ; Nur oeffentliches Zertifikat aus dem Computer-Store entfernen; nutzt ShellExecute runas falls noetig.
-    nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Start-Process -FilePath certutil.exe -ArgumentList ''-delstore'',''Root'',''NetShieldWin Local Root CA'' -Verb RunAs -WindowStyle Hidden -Wait"'
-
-_ns_skip_ca_prompt:
+    ${IfNot} ${Silent}
+      MessageBox MB_YESNO|MB_ICONQUESTION \
+        "Soll das lokale Nopane-Zertifikat ebenfalls aus Windows entfernt werden?$\r$\n$\r$\n(Empfohlen bei vollstaendiger Deinstallation. Windows fragt dabei nach Administratorrechten.)" \
+        IDNO _ns_keep_ca
+      ; Vor der Umbenennung erstellte Zertifikate tragen noch den alten Namen.
+      ExecShellWait "runas" "$SYSDIR\cmd.exe" '/c certutil -delstore Root "${LEGACY_NAME} Local Root CA" & certutil -delstore Root "Nopane Local Root CA"' SW_HIDE
+      _ns_keep_ca:
+    ${EndIf}
+  ${EndIf}
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
-  ; Optionales Entfernen von %LOCALAPPDATA%\NetShieldWin (Konfiguration, Filter-Cache, verschluesselter CA-Key)
-  StrCmp $UpdateMode 1 _ns_skip_appdata_prompt 0
-  IfSilent _ns_skip_appdata_prompt 0
-    IfFileExists "$LOCALAPPDATA\NetShieldWin\*.*" 0 _ns_skip_appdata_prompt
-      MessageBox MB_YESNO|MB_ICONQUESTION \
-        "Sollen lokale Konfigurationsdateien, Filterlisten-Caches und der lokale CA-Schluessel unter %LOCALAPPDATA%\NetShieldWin ebenfalls geloescht werden?" \
-        IDNO _ns_skip_appdata_prompt
-      RMDir /r "$LOCALAPPDATA\NetShieldWin"
-
-_ns_skip_appdata_prompt:
-  DetailPrint "NetShieldWin: Deinstallation abgeschlossen."
+  ${If} $UpdateMode <> 1
+  ${AndIfNot} ${Silent}
+  ${AndIf} ${FileExists} "$LOCALAPPDATA\${LEGACY_NAME}\*.*"
+    MessageBox MB_YESNO|MB_ICONQUESTION \
+      "Sollen auch die Nopane-Einstellungen, Filterlisten und der Zertifikatsschluessel geloescht werden?$\r$\n$\r$\n$LOCALAPPDATA\${LEGACY_NAME}" \
+      IDNO _ns_keep_data
+    RMDir /r "$LOCALAPPDATA\${LEGACY_NAME}"
+    _ns_keep_data:
+  ${EndIf}
 !macroend

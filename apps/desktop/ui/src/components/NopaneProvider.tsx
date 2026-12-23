@@ -36,7 +36,7 @@ export interface Minute {
   passed: number;
 }
 
-interface NetShield {
+interface Nopane {
   status: AppStatus;
   config: AppConfig;
   profiles: AppProfile[];
@@ -55,7 +55,7 @@ interface NetShield {
   saveSettings: (patch: Partial<AppSettings>, done?: string) => Promise<boolean>;
 }
 
-const Context = createContext<NetShield | null>(null);
+const Context = createContext<Nopane | null>(null);
 
 const minuteOf = (ev: TrafficEvent) => Math.floor(new Date(ev.timestamp).getTime() / 60_000);
 
@@ -81,7 +81,7 @@ function addToCompanies(totals: Map<string, number>, batch: TrafficEvent[]): Map
   return next;
 }
 
-type Loaded = Pick<NetShield, "status" | "config" | "profiles" | "bypass" | "autostart" | "browsers">;
+type Loaded = Pick<Nopane, "status" | "config" | "profiles" | "bypass" | "autostart" | "browsers">;
 
 async function load(): Promise<Loaded> {
   const [status, config, profiles, bypass, autostart, browsers] = await Promise.all([
@@ -106,7 +106,7 @@ function explain(message: string, t: Texts): string {
   return message;
 }
 
-export function NetShieldProvider({
+export function NopaneProvider({
   children,
   fallback,
 }: PropsWithChildren<{ fallback: (error: string | null, retry: () => void) => React.ReactNode }>) {
@@ -191,7 +191,7 @@ export function NetShieldProvider({
     return ok;
   }, [t]);
 
-  const value = useMemo<NetShield | null>(() => {
+  const value = useMemo<Nopane | null>(() => {
     if (!data) return null;
     return {
       ...data,
@@ -218,9 +218,9 @@ export function NetShieldProvider({
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
-export function useNetShield(): NetShield {
+export function useNopane(): Nopane {
   const value = useContext(Context);
-  if (!value) throw new Error("useNetShield braucht <NetShieldProvider>");
+  if (!value) throw new Error("useNopane braucht <NopaneProvider>");
   return value;
 }
 

@@ -1,4 +1,4 @@
-# ARCHITECTURE.md — NetShieldWin
+# ARCHITECTURE.md — Nopane
 
 Systemweiter Windows-Ad- & Tracker-Blocker auf Basis eines strikt lokalen HTTP/HTTPS-Filter-Proxys (`127.0.0.1`).
 

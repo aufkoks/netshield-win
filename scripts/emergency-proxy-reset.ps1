@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Notfall-Reset für den Windows-Systemproxy (NetShieldWin).
+    Notfall-Reset für den Windows-Systemproxy (Nopane).
 .DESCRIPTION
     Setzt ProxyEnable in HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings auf 0,
     entfernt einen auf 127.0.0.1 zeigenden ProxyServer, löscht ggf. ein verwaistes
@@ -51,16 +51,16 @@ if ($PSCmdlet.ShouldProcess('WinINet', 'Refresh system proxy settings (InternetS
     $Signature = @'
 using System;
 using System.Runtime.InteropServices;
-public static class NetShieldWinInet {
+public static class NopaneInet {
     [DllImport("wininet.dll", SetLastError = true)]
     public static extern bool InternetSetOptionW(IntPtr hInternet, int dwOption, IntPtr lpBuffer, int dwBufferLength);
 }
 '@
-    if (-not ('NetShieldWinInet' -as [type])) {
+    if (-not ('NopaneInet' -as [type])) {
         Add-Type -TypeDefinition $Signature | Out-Null
     }
-    [void][NetShieldWinInet]::InternetSetOptionW([IntPtr]::Zero, 39, [IntPtr]::Zero, 0) # INTERNET_OPTION_SETTINGS_CHANGED
-    [void][NetShieldWinInet]::InternetSetOptionW([IntPtr]::Zero, 37, [IntPtr]::Zero, 0) # INTERNET_OPTION_REFRESH
+    [void][NopaneInet]::InternetSetOptionW([IntPtr]::Zero, 39, [IntPtr]::Zero, 0) # INTERNET_OPTION_SETTINGS_CHANGED
+    [void][NopaneInet]::InternetSetOptionW([IntPtr]::Zero, 37, [IntPtr]::Zero, 0) # INTERNET_OPTION_REFRESH
 }
 
 Write-Host 'Windows-Systemproxy wurde erfolgreich zurueckgesetzt.' -ForegroundColor Green

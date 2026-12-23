@@ -70,7 +70,7 @@ export const desktopApi = {
   setAutostartEnabled: (enabled: boolean) => call<boolean>("set_autostart_enabled", { enabled }),
 
   listBrowsers: () => call<BrowserStatus[]>("list_browsers"),
-  /** Meldet NetShieldWin beim Browser an und öffnet ihn samt Erweiterungsordner. */
+  /** Meldet Nopane beim Browser an und öffnet ihn samt Erweiterungsordner. */
   installExtension: (browser: string) => call<void>("install_extension", { browser }),
   getUpdaterConfig: () => call<UpdaterConfig>("get_updater_config"),
   setUpdaterConfig: (config: UpdaterConfig) => call<UpdaterConfig>("set_updater_config", { config }),

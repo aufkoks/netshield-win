@@ -204,7 +204,7 @@ mod tests {
                         ),
                         ("x-netshield-blocked".to_string(), "1".to_string()),
                     ],
-                    body: b"Blocked by NetShieldWin".to_vec(),
+                    body: b"Blocked by Nopane".to_vec(),
                 });
             }
             Ok(BridgedHttpResponse {
@@ -285,6 +285,40 @@ mod tests {
         assert!(reloaded_status.initialized);
         assert_eq!(reloaded_status.thumbprint_sha256.unwrap(), thumbprint);
         assert_eq!(reloaded.root_cert_der().unwrap(), orig_der);
+    }
+
+    /// Nutzer, die von NetShieldWin kommen, behalten ihr installiertes Zertifikat.
+    #[tokio::test]
+    async fn ca_created_under_the_old_name_is_reused() {
+        use rcgen::{BasicConstraints, CertificateParams, DnType, IsCa, KeyPair};
+
+        let tmp = TempDir::new().unwrap();
+        let open = || {
+            LocalCertAuthority::with_store_backend(
+                CaStoreScope::LocalMachineRoot,
+                tmp.path().to_path_buf(),
+                Arc::new(InMemoryCertStore::new()),
+            )
+        };
+        let key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+        let mut params = CertificateParams::default();
+        params
+            .distinguished_name
+            .push(DnType::CommonName, "NetShieldWin Local Root CA");
+        params.is_ca = IsCa::Ca(BasicConstraints::Constrained(0));
+        let old = params.self_signed(&key).unwrap();
+        let encrypted =
+            crate::win_security::dpapi_protect_current_user(key.serialize_pem().as_bytes(), "NetShieldWin").unwrap();
+        let ca = open();
+        std::fs::create_dir_all(ca.ca_dir()).unwrap();
+        std::fs::write(ca.cer_path(), old.der()).unwrap();
+        std::fs::write(ca.key_path(), encrypted).unwrap();
+
+        let ca = open();
+        let status = ca.ensure_initialized().await.unwrap();
+        assert!(status.subject.contains("NetShieldWin Local Root CA"));
+        assert_eq!(ca.root_cert_der().unwrap(), old.der().as_ref());
+        assert!(ca.server_config_for_host("example.com").is_ok());
     }
 
     #[test]
@@ -545,7 +579,7 @@ mod tests {
             Some("1")
         );
         let body_blocked = resp_blocked.into_body().collect().await.unwrap().to_bytes();
-        assert_eq!(body_blocked.as_ref(), b"Blocked by NetShieldWin");
+        assert_eq!(body_blocked.as_ref(), b"Blocked by Nopane");
         assert_eq!(
             upstream_hits.load(Ordering::SeqCst),
             1,

@@ -1,4 +1,4 @@
-//! Chrome Native Messaging Host für NetShieldWin.
+//! Chrome Native Messaging Host für Nopane.
 //!
 //! Übersetzt das Chrome-Native-Messaging-Protokoll (4-Byte Little-Endian Länge + UTF-8 JSON über
 //! `stdin`/`stdout`) auf die lokale Windows Named Pipe (`\\.\pipe\NetShieldWin-Control`,
@@ -20,7 +20,7 @@ pub const PIPE_ENV_VAR: &str = "NETSHIELD_PIPE";
 /// (`"key"`) in `apps/chrome-extension/manifest.json`.
 pub const DEFAULT_EXTENSION_ID: &str = "fkhmbdcapnjahcnmigkbljfconapjbeb";
 
-/// Maschinenlesbares Fehlerpräfix für die Chrome-Extension, wenn NetShieldWin nicht läuft.
+/// Maschinenlesbares Fehlerpräfix für die Chrome-Extension, wenn Nopane nicht läuft.
 pub const OFFLINE_ERROR_PREFIX: &str = "NETSHIELD_OFFLINE:";
 
 /// Standard-Timeout für eine einzelne Anfrage über die Named Pipe.
@@ -206,7 +206,7 @@ impl PipeForwarder {
                             self.connection = None;
                             ControlResponse::err(
                                 request.id.clone(),
-                                format!("Ungültige Antwort von NetShieldWin: {err}"),
+                                format!("Ungültige Antwort von Nopane: {err}"),
                             )
                         }
                     };
@@ -222,7 +222,7 @@ impl PipeForwarder {
                     self.connection = None;
                     return ControlResponse::err(
                         request.id.clone(),
-                        "Zeitüberschreitung bei der Kommunikation mit NetShieldWin.",
+                        "Zeitüberschreitung bei der Kommunikation mit Nopane.",
                     );
                 }
             }
@@ -264,7 +264,7 @@ async fn send_and_receive_line(
     if bytes_read == 0 {
         return Err(io::Error::new(
             io::ErrorKind::UnexpectedEof,
-            "Named-Pipe-Verbindung wurde von NetShieldWin geschlossen",
+            "Named-Pipe-Verbindung wurde von Nopane geschlossen",
         ));
     }
     Ok(response_buf)
@@ -327,7 +327,7 @@ fn offline_response(id: &str) -> ControlResponse {
     ControlResponse::err(
         id.to_string(),
         format!(
-            "{OFFLINE_ERROR_PREFIX} NetShieldWin ist nicht gestartet (Steuerungs-Pipe nicht erreichbar)."
+            "{OFFLINE_ERROR_PREFIX} Nopane ist nicht gestartet (Steuerungs-Pipe nicht erreichbar)."
         ),
     )
 }
@@ -338,7 +338,7 @@ fn map_connect_error(id: &str, err: &io::Error) -> ControlResponse {
     } else {
         ControlResponse::err(
             id.to_string(),
-            format!("Verbindung zu NetShieldWin fehlgeschlagen: {err}"),
+            format!("Verbindung zu Nopane fehlgeschlagen: {err}"),
         )
     }
 }
@@ -349,7 +349,7 @@ fn map_io_error(id: &str, err: &io::Error) -> ControlResponse {
     } else {
         ControlResponse::err(
             id.to_string(),
-            format!("IPC-Fehler bei der Kommunikation mit NetShieldWin: {err}"),
+            format!("IPC-Fehler bei der Kommunikation mit Nopane: {err}"),
         )
     }
 }

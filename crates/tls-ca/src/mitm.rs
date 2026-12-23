@@ -838,7 +838,7 @@ fn response_from_bridged(bridged: BridgedHttpResponse) -> Response<MitmBody> {
         .boxed();
     builder
         .body(body)
-        .unwrap_or_else(|_| plain_text_response(StatusCode::FORBIDDEN, "Blocked by NetShieldWin"))
+        .unwrap_or_else(|_| plain_text_response(StatusCode::FORBIDDEN, "Blocked by Nopane"))
 }
 
 fn plain_text_response(status: StatusCode, msg: &str) -> Response<MitmBody> {

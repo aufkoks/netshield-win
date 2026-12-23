@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Controla NetShieldWin desde el navegador: pausa, publicidad por sitio y lo que se ha bloqueado."
+    "message": "Controla Nopane desde el navegador: pausa, publicidad por sitio y lo que se ha bloqueado."
   },
   "on": {
     "message": "Todo limpio"
@@ -87,7 +87,7 @@
     "message": "Abre una página web para controlarla aquí."
   },
   "offline": {
-    "message": "NetShieldWin no está en marcha"
+    "message": "Nopane no está en marcha"
   },
   "offlineHint": {
     "message": "Inicia el programa en tu PC. La conexión volverá sola."
@@ -96,7 +96,7 @@
     "message": "Aún sin conectar"
   },
   "notConnectedHint": {
-    "message": "Abre NetShieldWin, ve a Ajustes y haz clic en «Configurar» junto a «Extensión del navegador»."
+    "message": "Abre Nopane, ve a Ajustes y haz clic en «Configurar» junto a «Extensión del navegador»."
   },
   "retry": {
     "message": "Volver a conectar"

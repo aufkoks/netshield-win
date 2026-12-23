@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "NetShieldWin'i tarayıcıdan yönet: korumayı duraklat, sitede reklama izin ver, engellenenleri gör."
+    "message": "Nopane uygulamasını tarayıcıdan yönet: korumayı duraklat, sitede reklama izin ver, engellenenleri gör."
   },
   "on": {
     "message": "Her şey temiz"
@@ -87,7 +87,7 @@
     "message": "Burada yönetmek için bir web sitesi aç."
   },
   "offline": {
-    "message": "NetShieldWin çalışmıyor"
+    "message": "Nopane çalışmıyor"
   },
   "offlineHint": {
     "message": "Programı bilgisayarında başlat. Bağlantı kendiliğinden geri gelir."
@@ -96,7 +96,7 @@
     "message": "Henüz bağlı değil"
   },
   "notConnectedHint": {
-    "message": "NetShieldWin'i aç, Ayarlar'a git ve “Tarayıcı uzantısı” yanındaki “Kur”a tıkla."
+    "message": "Nopane uygulamasını aç, Ayarlar'a git ve “Tarayıcı uzantısı” yanındaki “Kur”a tıkla."
   },
   "retry": {
     "message": "Yeniden bağlan"

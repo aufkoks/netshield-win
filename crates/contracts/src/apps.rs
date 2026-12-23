@@ -1,4 +1,4 @@
-//! App-Katalog: Programme, die NetShieldWin ab Werk in Ruhe lässt (Spiele, Launcher, Chats,
+//! App-Katalog: Programme, die Nopane ab Werk in Ruhe lässt (Spiele, Launcher, Chats,
 //! Banking …). Einzige Quelle ist `data/app_profiles.json`; die Freigabe ist fest eingebaut.
 
 use std::collections::HashSet;

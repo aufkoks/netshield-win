@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Control NetShieldWin from your browser: pause protection, allow ads per site and see what was blocked."
+    "message": "Control Nopane from your browser: pause protection, allow ads per site and see what was blocked."
   },
   "on": {
     "message": "All clean"
@@ -87,7 +87,7 @@
     "message": "Open a website to control it here."
   },
   "offline": {
-    "message": "NetShieldWin is not running"
+    "message": "Nopane is not running"
   },
   "offlineHint": {
     "message": "Start the program on your PC. The connection then comes back by itself."
@@ -96,7 +96,7 @@
     "message": "Not connected yet"
   },
   "notConnectedHint": {
-    "message": "Open NetShieldWin, go to Settings and click “Set up” next to “Browser extension”."
+    "message": "Open Nopane, go to Settings and click “Set up” next to “Browser extension”."
   },
   "retry": {
     "message": "Connect again"

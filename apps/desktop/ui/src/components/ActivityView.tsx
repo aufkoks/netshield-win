@@ -14,7 +14,7 @@ import {
 } from "@tabler/icons-react";
 import { desktopApi } from "@/api/client";
 import { programName, reason } from "@/components/format";
-import { useNetShield } from "@/components/NetShieldProvider";
+import { useNopane } from "@/components/NopaneProvider";
 import { Card, Empty, PageHead } from "@/components/ui";
 import { useI18n } from "@/i18n";
 import type { TrafficDisposition, TrafficEvent } from "@/types/contracts";
@@ -48,7 +48,7 @@ function Outcome({ value }: { value: TrafficDisposition }) {
 }
 
 export function ActivityView() {
-  const { events: live, config, programNames, run } = useNetShield();
+  const { events: live, config, programNames, run } = useNopane();
   const { t, num, time } = useI18n();
   const a = t.activity;
   const [query, setQuery] = useState("");

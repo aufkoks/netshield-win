@@ -9,7 +9,7 @@ use contracts::{
 };
 
 const BUILTIN_STARTER_RULES: &str = r#"
-! NetShieldWin M1 Offline Starter-Regelset
+! Nopane M1 Offline Starter-Regelset
 ||doubleclick.net^
 ||googlesyndication.com^
 ||googleadservices.com^

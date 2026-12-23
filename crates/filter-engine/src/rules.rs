@@ -6,7 +6,7 @@ use contracts::FilterListFormat;
 /// Built-in offline starter ruleset so blocking works immediately even before
 /// the first online filter list download completes.
 pub const BUILTIN_STARTER_RULES: &str = r#"
-! NetShieldWin Built-in Offline Starter Ruleset
+! Nopane Built-in Offline Starter Ruleset
 ||doubleclick.net^
 ||googlesyndication.com^
 ||googleadservices.com^

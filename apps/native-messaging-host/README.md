@@ -1,13 +1,13 @@
-# NetShieldWin Native Messaging Host (`apps/native-messaging-host`)
+# Nopane Native Messaging Host (`apps/native-messaging-host`)
 
-Eigenständiger, leichtgewichtiger Rust-Bridge-Prozess (`netshield-native-host.exe`), der die Browser-Erweiterung sicher über lokale Windows Named Pipes mit NetShieldWin verbindet.
+Eigenständiger, leichtgewichtiger Rust-Bridge-Prozess (`netshield-native-host.exe`), der die Browser-Erweiterung sicher über lokale Windows Named Pipes mit Nopane verbindet.
 
 ## Funktionsweise
 
 - **Browser ↔ Host (`stdin`/`stdout`):** Chrome-Standard-Framing (4-Byte Little-Endian `u32`-Längenpräfix + UTF-8 JSON, begrenzt auf `contracts::MAX_IPC_FRAME_BYTES` = 1 MiB).
-- **Host ↔ NetShieldWin (Named Pipe):** Zeilenbegrenztes UTF-8 JSON (`\n`) über `\\.\pipe\NetShieldWin-Control` (per Umgebungsvariable `NETSHIELD_PIPE` für Tests überschreibbar).
+- **Host ↔ Nopane (Named Pipe):** Zeilenbegrenztes UTF-8 JSON (`\n`) über `\\.\pipe\NetShieldWin-Control` (per Umgebungsvariable `NETSHIELD_PIPE` für Tests überschreibbar).
 - **Kein offener TCP-Port:** Kommunikation erfolgt ausschließlich lokal über Named Pipes (`reject_remote_clients(true)`).
-- **Graceful Offline-Handling:** Läuft NetShieldWin nicht, liefert der Host eine strukturierte `ControlResponse::err` mit `NETSHIELD_OFFLINE:`-Präfix statt abzustürzen.
+- **Graceful Offline-Handling:** Läuft Nopane nicht, liefert der Host eine strukturierte `ControlResponse::err` mit `NETSHIELD_OFFLINE:`-Präfix statt abzustürzen.
 
 ## Bauen & Testen
 
@@ -19,7 +19,7 @@ cargo build --release
 
 ## HKCU-Registrierung (ohne Admin-Rechte)
 
-Das Skript verwendet automatisch die feste deterministische NetShieldWin-Extension-ID (`fkhmbdcapnjahcnmigkbljfconapjbeb`) aus `apps/chrome-extension/manifest.json`. Für spätere Web-Store-IDs lässt sie sich per `-ExtensionId <ID>` überschreiben.
+Das Skript verwendet automatisch die feste deterministische Nopane-Extension-ID (`fkhmbdcapnjahcnmigkbljfconapjbeb`) aus `apps/chrome-extension/manifest.json`. Für spätere Web-Store-IDs lässt sie sich per `-ExtensionId <ID>` überschreiben.
 
 ```powershell
 # Trockenlauf (keine Änderungen an Registry oder Dateien)

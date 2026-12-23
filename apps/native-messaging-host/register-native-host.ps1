@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-    Registriert den NetShieldWin Chrome Native Messaging Host unter HKCU (ohne Admin-Rechte).
+    Registriert den Nopane Chrome Native Messaging Host unter HKCU (ohne Admin-Rechte).
 .DESCRIPTION
     Erzeugt das Native-Messaging-Manifest (com.netshield.win.json) mit dem Pfad zur gebauten
     netshield-native-host.exe und traegt die Registrierung unter HKCU fuer Google Chrome,
     Microsoft Edge, Brave und Firefox ein (Opera und Vivaldi nutzen den Eintrag von Chrome). Erfordert keine Administratorrechte und unterstuetzt -WhatIf.
 .PARAMETER ExtensionId
     Die 32-stellige Chrome/Chromium-Erweiterungs-ID (Kleinbuchstaben a-p).
-    Standardmaessig wird die deterministische NetShieldWin-ID aus apps/chrome-extension/manifest.json
+    Standardmaessig wird die deterministische Nopane-ID aus apps/chrome-extension/manifest.json
     verwendet (fkhmbdcapnjahcnmigkbljfconapjbeb); fuer spaetere Web-Store-IDs per -ExtensionId ueberschreibbar.
 .PARAMETER HostExePath
     Optionaler Pfad zur netshield-native-host.exe. Standardmaessig wird automatisch in
@@ -85,7 +85,7 @@ $AllowedOrigins = [string[]]@("chrome-extension://$ExtensionId/")
 
 $ManifestObject = [ordered]@{
     name            = $HostName
-    description     = 'NetShieldWin Native Messaging Host (lokale Named-Pipe-Steuerung)'
+    description     = 'Nopane Native Messaging Host (lokale Named-Pipe-Steuerung)'
     path            = $ResolvedHostExePath
     type            = 'stdio'
     allowed_origins = $AllowedOrigins
@@ -127,6 +127,6 @@ foreach ($Browser in $Browsers) {
     }
 }
 
-Write-Host "NetShieldWin Native Messaging Host ($HostName) fuer [$($Browsers -join ', ')] registriert." -ForegroundColor Green
+Write-Host "Nopane Native Messaging Host ($HostName) fuer [$($Browsers -join ', ')] registriert." -ForegroundColor Green
 Write-Host "Manifest: $ManifestPath"
 Write-Host "Host-EXE: $ResolvedHostExePath"

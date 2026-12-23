@@ -272,7 +272,7 @@ async fn games_and_unknown_programs_keep_their_original_certificate() {
         ("unbekanntes-programm.exe", TrafficDisposition::Allowed),
     ] {
         let proxy = TestProxy::start(process, &upstream_cert).await;
-        // Das Programm sieht das echte Server-Zertifikat, nicht das von NetShieldWin.
+        // Das Programm sieht das echte Server-Zertifikat, nicht das von Nopane.
         let html = proxy.https(port, &upstream_cert, get(port)).await.unwrap();
         assert!(!html.contains("data-netshield-cosmetic"), "{process}");
         assert!(

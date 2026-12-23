@@ -13,7 +13,7 @@ import { theme } from "@/components/theme";
 import { LanguageProvider } from "@/i18n";
 
 export const metadata: Metadata = {
-  title: "NetShieldWin",
+  title: "Nopane",
   description: "Blockiert Werbung und Tracker auf dem ganzen PC",
 };
 

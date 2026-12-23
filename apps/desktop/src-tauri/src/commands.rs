@@ -413,7 +413,7 @@ pub async fn install_app_update(
         installer_path: installer_path.to_string_lossy().into_owned(),
         sha256_verified,
         message: format!(
-            "Installer für v{version} gestartet — NetShieldWin wird jetzt für das Update beendet."
+            "Installer für v{version} gestartet — Nopane wird jetzt für das Update beendet."
         ),
     };
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ActionIcon, Button, Modal, Stack, Switch, TextInput, Title } from "@mantine/core";
 import { IconPlus, IconRefresh, IconTrash } from "@tabler/icons-react";
 import { desktopApi } from "@/api/client";
-import { useNetShield } from "@/components/NetShieldProvider";
+import { useNopane } from "@/components/NopaneProvider";
 import { More, PageHead, Row, RowButton, Section } from "@/components/ui";
 import ui from "@/components/ui.module.css";
 import { useI18n, type Texts } from "@/i18n";
@@ -28,7 +28,7 @@ const COLUMNS: (keyof typeof GROUPS)[][] = [
 const KNOWN = new Set(Object.values(GROUPS).flatMap(([, ids]) => ids));
 
 function ListRow({ list }: { list: FilterListEntry }) {
-  const { run } = useNetShield();
+  const { run } = useNopane();
   const { t, num, ago } = useI18n();
   const [busy, setBusy] = useState(false);
 
@@ -76,7 +76,7 @@ function ListRow({ list }: { list: FilterListEntry }) {
 }
 
 function Group({ id }: { id: keyof typeof GROUPS }) {
-  const { config } = useNetShield();
+  const { config } = useNopane();
   const { t } = useI18n();
   const [count, ids] = GROUPS[id];
   const lists = ids.flatMap((listId) => config.filter_lists.find((l) => l.id === listId) ?? []);
@@ -103,7 +103,7 @@ function Group({ id }: { id: keyof typeof GROUPS }) {
 }
 
 function AddList({ opened, close }: { opened: boolean; close: () => void }) {
-  const { run } = useNetShield();
+  const { run } = useNopane();
   const { t } = useI18n();
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
@@ -161,7 +161,7 @@ function AddList({ opened, close }: { opened: boolean; close: () => void }) {
 }
 
 export function ListsView() {
-  const { config, status, run } = useNetShield();
+  const { config, status, run } = useNopane();
   const { t, num } = useI18n();
   const [adding, setAdding] = useState(false);
   const [updating, setUpdating] = useState(false);

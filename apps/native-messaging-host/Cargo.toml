@@ -3,7 +3,7 @@ name = "netshield-native-host"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "Chrome Native Messaging Host (stdio 4-byte LE framing <-> Windows Named Pipe) for NetShieldWin"
+description = "Chrome Native Messaging Host (stdio 4-byte LE framing <-> Windows Named Pipe) for Nopane"
 
 [lib]
 name = "netshield_native_host"

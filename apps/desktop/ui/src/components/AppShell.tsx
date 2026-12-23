@@ -15,8 +15,8 @@ import {
   IconSettings,
 } from "@tabler/icons-react";
 import { Glass } from "@/components/Glass";
-import { NetShieldLogo } from "@/components/NetShieldLogo";
-import { NetShieldProvider, useNetShield } from "@/components/NetShieldProvider";
+import { NopaneLogo } from "@/components/NopaneLogo";
+import { NopaneProvider, useNopane } from "@/components/NopaneProvider";
 import { useI18n } from "@/i18n";
 import classes from "./AppShell.module.css";
 
@@ -32,7 +32,7 @@ const NAV = [
 export const useCalm = () => useLocalStorage({ key: "netshield-calm", defaultValue: false });
 
 function Frame({ children }: PropsWithChildren) {
-  const { config, isPreview } = useNetShield();
+  const { config, isPreview } = useNopane();
   const { t } = useI18n();
   const path = usePathname();
   const router = useRouter();
@@ -45,8 +45,8 @@ function Frame({ children }: PropsWithChildren) {
       </a>
       <header className={classes.top}>
         <div className={classes.brand}>
-          <NetShieldLogo size={34} />
-          NetShieldWin
+          <NopaneLogo size={34} />
+          Nopane
         </div>
         {isPreview && <span className={classes.preview}>{t.preview}</span>}
         <Glass className={classes.search} rim={16} strength={70}>
@@ -135,7 +135,7 @@ function Start({ error, retry }: { error: string | null; retry: () => void }) {
   const { t } = useI18n();
   return (
     <div className={classes.start}>
-      <NetShieldLogo size={64} />
+      <NopaneLogo size={64} />
       {error ? (
         <>
           <Title order={1}>{t.noAnswer}</Title>
@@ -160,8 +160,8 @@ export function AppShell({ children }: PropsWithChildren) {
   }, [calm]);
 
   return (
-    <NetShieldProvider fallback={(error, retry) => <Start error={error} retry={retry} />}>
+    <NopaneProvider fallback={(error, retry) => <Start error={error} retry={retry} />}>
       <Frame>{children}</Frame>
-    </NetShieldProvider>
+    </NopaneProvider>
   );
 }

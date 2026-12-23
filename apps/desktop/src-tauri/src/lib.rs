@@ -34,7 +34,7 @@ pub fn run() {
     let _instance_guard = match SingleInstanceGuard::try_acquire(DEFAULT_SINGLE_INSTANCE_MUTEX) {
         Ok(Some(guard)) => guard,
         Ok(None) => {
-            warn!("NetShieldWin läuft bereits — beende doppelte Instanz sauber");
+            warn!("Nopane läuft bereits — beende doppelte Instanz sauber");
             return;
         }
         Err(err) => {
@@ -45,6 +45,12 @@ pub fn run() {
 
     // 2. Prozessweite Panic- & Console-Ctrl-Cleanup-Handler installieren.
     install_process_cleanup_handlers();
+
+    // Nach der Umbenennung oder einem Umzug können Autostart und Browser auf alte Dateien zeigen.
+    if let Err(err) = autostart::repair_autostart() {
+        warn!(error = %err, "Autostart-Eintrag konnte nicht repariert werden");
+    }
+    browser_bridge::repair_connections();
 
     let start_minimized = std::env::args().any(|a| a == "--minimized");
     let no_sysproxy = std::env::args().any(|a| a == "--no-sysproxy");
@@ -202,11 +208,16 @@ pub fn run() {
             let sync_state = Arc::clone(&state_for_setup);
             tauri::async_runtime::spawn(async move {
                 let mut last_mode: Option<ProtectionMode> = None;
+                let mut last_light = None;
                 let mut interval = tokio::time::interval(Duration::from_secs(2));
                 loop {
                     interval.tick().await;
                     if sync_state.is_shutdown() {
                         break;
+                    }
+                    let light = tray::taskbar_is_light();
+                    if last_light.replace(light) != Some(light) {
+                        tray::refresh_tray_icon(&sync_app, light);
                     }
                     let current = sync_state.controller.status();
                     if last_mode.as_ref() != Some(&current.mode) {
@@ -220,7 +231,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("NetShieldWin Tauri-Anwendung konnte nicht erstellt werden");
+        .expect("Nopane Tauri-Anwendung konnte nicht erstellt werden");
 
     app.run(move |_app_handle, event| match event {
         RunEvent::ExitRequested { .. } if !state_for_run.is_shutdown() => {

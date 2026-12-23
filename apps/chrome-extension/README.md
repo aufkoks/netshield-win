@@ -1,12 +1,12 @@
-# NetShieldWin Browser-Erweiterung
+# Nopane Browser-Erweiterung
 
-Fernbedienung für NetShieldWin im Browser: Schutz pausieren, Werbung pro Seite erlauben, Seiten in Ruhe lassen oder sperren und die letzten Anfragen ansehen. Ein Ordner für alle Browser (Manifest V3): Chrome, Edge, Brave, Opera, Vivaldi und Firefox ab Version 121.
+Fernbedienung für Nopane im Browser: Schutz pausieren, Werbung pro Seite erlauben, Seiten in Ruhe lassen oder sperren und die letzten Anfragen ansehen. Ein Ordner für alle Browser (Manifest V3): Chrome, Edge, Brave, Opera, Vivaldi und Firefox ab Version 121.
 
 Die Erweiterung spricht nur lokal mit der App: Browser ↔ `netshield-native-host.exe` (Native Messaging) ↔ Named Pipe `\\.\pipe\NetShieldWin-Control`. Es gibt keinen offenen Port und keine Admin-Rechte.
 
 ## Einrichten
 
-In NetShieldWin **Einstellungen → Browser-Erweiterung → Einrichten** öffnen und den Browser wählen. Die App meldet sich unter `HKCU` beim Browser an, öffnet ihn samt diesem Ordner und zeigt die restlichen Schritte.
+In Nopane **Einstellungen → Browser-Erweiterung → Einrichten** öffnen und den Browser wählen. Die App meldet sich unter `HKCU` beim Browser an, öffnet ihn samt diesem Ordner und zeigt die restlichen Schritte.
 
 Für die Entwicklung ohne App: `cargo build --release` und `register-native-host.ps1` in `apps/native-messaging-host`.
 
@@ -21,7 +21,7 @@ Beide stehen auch in `apps/desktop/src-tauri/src/browser_bridge.rs` und in `regi
 
 ## Veröffentlichen
 
-- **Firefox:** Dauerhaft installieren lässt sich nur eine von Mozilla signierte Erweiterung. Mit einem Entwicklerkonto bei addons.mozilla.org: `npx web-ext sign --channel unlisted` in diesem Ordner ausführen und die `.xpi` als `packaging/netshieldwin-firefox.xpi` ablegen. `build-release.ps1` packt sie in den Installer, danach genügt Kunden ein Klick auf „Hinzufügen“.
+- **Firefox:** Dauerhaft installieren lässt sich nur eine von Mozilla signierte Erweiterung. Mit einem Entwicklerkonto bei addons.mozilla.org: `npx web-ext sign --channel unlisted` in diesem Ordner ausführen und die `.xpi` als `packaging/nopane-firefox.xpi` ablegen. `build-release.ps1` packt sie in den Installer, danach genügt Kunden ein Klick auf „Hinzufügen“.
 - **Chrome Web Store:** Der Store vergibt eine eigene ID, wenn der Eintrag nicht mit dem Schlüssel dieses Manifests angelegt wird. Dann `CHROMIUM_EXTENSION_ID` anpassen. Erst mit einem Store-Eintrag kann die App die Erweiterung selbst vormerken (`HKCU\Software\Google\Chrome\Extensions\<ID>` mit `update_url`), Kunden müssen sie dann nur noch bestätigen.
 
 ## Texte

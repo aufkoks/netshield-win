@@ -41,7 +41,7 @@ impl DesktopState {
         if self.shutdown_done.swap(true, Ordering::SeqCst) {
             return;
         }
-        info!(reason, "Beende NetShieldWin sauber und stelle Systemproxy wieder her");
+        info!(reason, "Beende Nopane sauber und stelle Systemproxy wieder her");
         if let Err(err) = self.controller.shutdown().await {
             warn!(error = %err, "Fehler beim geordneten Shutdown — führe Notfall-Proxy-Reset aus");
             let _ = self.controller.reset_system_proxy().await;

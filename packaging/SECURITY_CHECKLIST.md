@@ -1,6 +1,6 @@
-# NetShieldWin — Windows Security & Fail-Safe Audit Checklist
+# Nopane — Windows Security & Fail-Safe Audit Checklist
 
-Dieses Dokument definiert die verbindlichen Sicherheits- und Ausfallsicherheits-Invarianten für NetShieldWin unter Windows sowie die zugehörigen Prüf- und Verifikationsschritte vor jedem Release.
+Dieses Dokument definiert die verbindlichen Sicherheits- und Ausfallsicherheits-Invarianten für Nopane unter Windows sowie die zugehörigen Prüf- und Verifikationsschritte vor jedem Release.
 
 ---
 
@@ -33,7 +33,7 @@ Dieses Dokument definiert die verbindlichen Sicherheits- und Ausfallsicherheits-
 | :--- | :--- | :--- | :--- | :---: |
 | 3.1 | Standard-Zielspeicher ist `LocalMachine\ROOT` (`CaStoreScope::LocalMachineRoot`) | `AppSettings::default()` (`crates/contracts/src/config.rs`), `requires_uac_for_store_ops == true` | Automatisiert geprüft in `security_and_ipc.rs` & `m1_end_to_end.rs` | [ ] |
 | 3.2 | Installation/Deinstallation der CA erfolgt ausschließlich auf explizite Nutzeraktion per UAC (`runas`) | On-Demand Elevation nur bei `install_ca` / `uninstall_ca`; kein dauerhaft erhöhter Hintergrunddienst | Manueller Test: Standard-Start ohne UAC-Prompt; CA-Install zeigt genau einen UAC-Dialog | [ ] |
-| 3.3 | Saubere Deinstallation entfernt das öffentliche Root-Zertifikat aus `LocalMachine\ROOT` | `uninstall_from_windows_store` + optionaler Hinweis/Prompt im NSIS-Uninstaller (`packaging/nsis/hooks.nsh`) | `certutil -store Root` zeigt nach Deinstallation keinen NetShieldWin-Eintrag mehr | [ ] |
+| 3.3 | Saubere Deinstallation entfernt das öffentliche Root-Zertifikat aus `LocalMachine\ROOT` | `uninstall_from_windows_store` + optionaler Hinweis/Prompt im NSIS-Uninstaller (`packaging/nsis/hooks.nsh`) | `certutil -store Root` zeigt nach Deinstallation keinen Nopane-Eintrag mehr | [ ] |
 | 3.4 | Automatisierte Tests verändern niemals `LocalMachine\ROOT` | Alle Tests nutzen temporäre Verzeichnisse und rufen keine echten Store-Mutationen auf | `cargo test --workspace` läuft ohne Admin-Rechte und ohne UAC-Dialog | [ ] |
 
 ---

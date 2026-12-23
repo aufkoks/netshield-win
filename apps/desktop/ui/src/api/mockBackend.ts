@@ -115,7 +115,7 @@ const status: AppStatus = {
     initialized: true,
     installed_in_store: false,
     store_scope: "local_machine_root",
-    subject: "CN=NetShieldWin Local Root CA",
+    subject: "CN=Nopane Local Root CA",
     thumbprint_sha256: "A7:3F:9C:12:E4:80:5B:19",
     cert_path: "C:\\Users\\Demo\\AppData\\Local\\NetShieldWin\\ca\\netshield-root-ca.cer",
     not_after: null,
@@ -347,7 +347,7 @@ const commands: Record<string, (a: Args) => unknown> = {
       is_local_file: false,
       expected_sha256: null,
       release_notes: null,
-      message: "NetShieldWin ist auf dem neuesten Stand.",
+      message: "Nopane ist auf dem neuesten Stand.",
     };
   },
   install_app_update: () => {

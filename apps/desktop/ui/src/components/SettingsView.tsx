@@ -21,7 +21,7 @@ import { IconCheck, IconCopy } from "@tabler/icons-react";
 import { desktopApi } from "@/api/client";
 import { useCalm } from "@/components/AppShell";
 import { programName } from "@/components/format";
-import { useNetShield } from "@/components/NetShieldProvider";
+import { useNopane } from "@/components/NopaneProvider";
 import { Card, Empty, More, PageHead, Row, RowButton, Section } from "@/components/ui";
 import ui from "@/components/ui.module.css";
 import { LANGUAGES, useI18n, type Language } from "@/i18n";
@@ -33,7 +33,7 @@ type BooleanSetting = {
 }[keyof AppSettings];
 
 function Toggle({ name, title, hint, disabled }: { name: BooleanSetting; title: string; hint: string; disabled?: boolean }) {
-  const { config, saveSettings } = useNetShield();
+  const { config, saveSettings } = useNopane();
   return (
     <Row title={title} hint={hint}>
       <Switch
@@ -47,7 +47,7 @@ function Toggle({ name, title, hint, disabled }: { name: BooleanSetting; title: 
 }
 
 function General() {
-  const { autostart, run } = useNetShield();
+  const { autostart, run } = useNopane();
   const { t, language, setLanguage } = useI18n();
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   const [calm, setCalm] = useCalm();
@@ -95,7 +95,7 @@ function General() {
 }
 
 function Certificate() {
-  const { status, run } = useNetShield();
+  const { status, run } = useNopane();
   const { t } = useI18n();
   const s = t.settings;
   const [busy, setBusy] = useState(false);
@@ -141,7 +141,7 @@ function Certificate() {
 
 /** Programme außerhalb des Katalogs, von denen zuletzt etwas blockiert wurde. */
 function Trouble() {
-  const { events, programNames, bypass, run } = useNetShield();
+  const { events, programNames, bypass, run } = useNopane();
   const { t, num } = useI18n();
   const s = t.settings;
   const [open, setOpen] = useState(false);
@@ -202,7 +202,7 @@ function Trouble() {
 }
 
 function Repair() {
-  const { run } = useNetShield();
+  const { run } = useNopane();
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   return (
@@ -256,7 +256,7 @@ function ExtensionSteps({ browser }: { browser: BrowserStatus }) {
 }
 
 function Extension() {
-  const { browsers, run } = useNetShield();
+  const { browsers, run } = useNopane();
   const { t } = useI18n();
   const s = t.settings;
   const [open, setOpen] = useState(false);
@@ -314,7 +314,7 @@ function Extension() {
 }
 
 function Updates() {
-  const { run } = useNetShield();
+  const { run } = useNopane();
   const { t } = useI18n();
   const s = t.settings;
   const [result, setResult] = useState<UpdateCheckResult | null>(null);
@@ -345,7 +345,7 @@ function Updates() {
 }
 
 function Advanced() {
-  const { config, saveSettings, run } = useNetShield();
+  const { config, saveSettings, run } = useNopane();
   const { t } = useI18n();
   const s = t.settings;
   const { settings } = config;

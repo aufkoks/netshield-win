@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Erstellt ein sauberes Windows-Release-Paket fuer NetShieldWin im Ordner dist/.
+    Erstellt ein sauberes Windows-Release-Paket fuer Nopane im Ordner dist/.
 .DESCRIPTION
     Baut cli-runner, native-messaging-host und (optional) die Tauri-Desktop-App (NSIS/MSI),
     kopiert die Chrome-Extension, Notfall-Reset-Skripte und Security-Dokumentation in ein
@@ -113,7 +113,7 @@ function Copy-FileSafe {
     }
 }
 
-Write-Step "NetShieldWin Release-Builder ($Configuration)"
+Write-Step "Nopane Release-Builder ($Configuration)"
 Write-Host "    Repo-Root : $RepoRoot"
 Write-Host "    Ausgabe   : $OutputDir"
 if ($WhatIfPreference) {
@@ -226,10 +226,10 @@ if (-not $SkipDesktop) {
         } else {
             Write-WarnLine 'netshield-native-host.exe fehlt - der Installer kann die Browser-Erweiterung nicht verbinden.'
         }
-        if (Test-Path -LiteralPath (Join-Path $ScriptDir 'netshieldwin-firefox.xpi')) {
-            $BundleResources['../../../packaging/netshieldwin-firefox.xpi'] = 'netshieldwin-firefox.xpi'
+        if (Test-Path -LiteralPath (Join-Path $ScriptDir 'nopane-firefox.xpi')) {
+            $BundleResources['../../../packaging/nopane-firefox.xpi'] = 'nopane-firefox.xpi'
         }
-        $BundleConfig = Join-Path ([System.IO.Path]::GetTempPath()) 'netshieldwin-bundle.json'
+        $BundleConfig = Join-Path ([System.IO.Path]::GetTempPath()) 'nopane-bundle.json'
         $BundleJson = @{ bundle = @{ resources = $BundleResources } } | ConvertTo-Json -Depth 4
         [System.IO.File]::WriteAllText($BundleConfig, $BundleJson, (New-Object System.Text.UTF8Encoding($false)))
 
@@ -260,9 +260,15 @@ if (-not $SkipDesktop) {
         if ($WhatIfPreference) {
             Write-Host "    [DRY-RUN] Wuerde NSIS/MSI-Installer aus $BundleRoot nach $DirInstallers kopieren" -ForegroundColor DarkGray
         } elseif (Test-Path -LiteralPath $BundleRoot) {
-            $Bundles = Get-ChildItem -Path $BundleRoot -Recurse -Include '*.exe', '*.msi' -File -ErrorAction SilentlyContinue
+            $Bundles = Get-ChildItem -Path $BundleRoot -Recurse -Include 'Nopane_*.exe', 'Nopane_*.msi' -File -ErrorAction SilentlyContinue
             foreach ($Item in $Bundles) {
                 Copy-FileSafe -Source $Item.FullName -DestinationDir $DirInstallers
+                # NetShieldWin 0.1.x sucht im Release nur nach Dateien mit dem alten Namen. Ohne diese
+                # Kopie bekommen bestehende Nutzer kein Update, deshalb immer mit hochladen.
+                if ($Item.Name -like '*-setup.exe') {
+                    $LegacyName = $Item.Name -replace '^Nopane_', 'NetShieldWin_'
+                    Copy-Item -LiteralPath $Item.FullName -Destination (Join-Path $DirInstallers $LegacyName) -Force
+                }
             }
             if ($null -eq $Bundles -or @($Bundles).Count -eq 0) {
                 Write-WarnLine "Keine .exe/.msi Bundle-Dateien unter $BundleRoot gefunden."
