@@ -13,6 +13,7 @@ let requestCounter = 0;
 let reconnectTimer = null;
 let reconnectDelayMs = MIN_RECONNECT_DELAY_MS;
 let pollTimer = null;
+let versionChecked = false;
 
 const pendingRequests = new Map();
 
@@ -68,6 +69,7 @@ function handleNativeDisconnect(port) {
   // Firefox meldet den Grund am Port, Chromium über `lastError`.
   const lastErr = port?.error?.message || chrome.runtime.lastError?.message || '';
   nativePort = null;
+  versionChecked = false;
   connectionState.connected = false;
   connectionState.hostInstalled =
     !/not found|no such native application|specified native messaging host|forbidden|denied/i.test(lastErr);
@@ -136,6 +138,27 @@ async function sendControlCommand(command) {
     return { ok: false };
   }
   return { ok: false, error: response.error };
+}
+
+/**
+ * Ein Update der App tauscht auch die Dateien dieser Erweiterung aus. Der Browser liest sie erst
+ * nach einem Neuladen. Pro App-Version höchstens einmal, falls der Ordner woanders liegt.
+ */
+async function reloadAfterUpdate() {
+  if (versionChecked) {
+    return;
+  }
+  versionChecked = true;
+  const { payload } = await sendControlCommand({ type: 'ping' });
+  const version = payload?.data?.version;
+  if (!version || version === chrome.runtime.getManifest().version) {
+    return;
+  }
+  const { reloadedFor } = await chrome.storage.local.get('reloadedFor');
+  if (reloadedFor !== version) {
+    await chrome.storage.local.set({ reloadedFor: version });
+    chrome.runtime.reload();
+  }
 }
 
 function extractDomainFromUrl(rawUrl) {
@@ -229,6 +252,7 @@ async function buildSnapshot(includeEvents) {
     };
   }
 
+  reloadAfterUpdate().catch(() => {});
   const status = statusResp.payload.data;
 
   let domainStats = null;

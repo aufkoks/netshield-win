@@ -61,7 +61,21 @@
   DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\${name}"
 !macroend
 
+; Offene Browser halten `nopane-native-host.exe` am Laufen und starten es nach dem Beenden sofort
+; neu, die Datei liesse sich also nicht ersetzen. Umbenennen erlaubt Windows trotzdem.
+!macro ReleaseNativeHost
+  Delete "$INSTDIR\nopane-native-host.old"
+  Rename "$INSTDIR\nopane-native-host.exe" "$INSTDIR\nopane-native-host.old"
+  nsis_tauri_utils::KillProcessCurrentUser "nopane-native-host.exe"
+  Pop $R0
+  Sleep 500
+  Delete "$INSTDIR\nopane-native-host.old"
+  ClearErrors
+!macroend
+
 !macro NSIS_HOOK_PREINSTALL
+  !insertmacro ReleaseNativeHost
+
   ; 1. Alte NSIS-Installation abloesen. Einstellungen, Zertifikat und Autostart bleiben.
   ReadRegStr $6 HKCU "${WINDOWSUNINSTKEY}\${LEGACY_NAME}" "InstallLocation"
   ${If} $6 != ""
@@ -127,6 +141,7 @@
   ; bleiben dann.
   DetailPrint "Nopane: Setze Windows-Systemproxy sicherheitshalber zurueck..."
   !insertmacro DisableLocalProxy
+  !insertmacro ReleaseNativeHost
 
   ${If} $UpdateMode <> 1
     DeleteRegValue HKCU "${RUN_KEY}" "Nopane"
