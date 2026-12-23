@@ -1,6 +1,7 @@
 pub mod bypass;
 pub mod ca;
 pub mod mitm;
+pub mod net;
 pub mod passthrough;
 pub mod win_security;
 pub mod win_store;
@@ -8,7 +9,10 @@ pub mod win_store;
 use std::path::Path;
 use std::sync::Arc;
 
-use contracts::{AppConfig, BypassPolicy, CertAuthority, ConnectHandler, ContractError, TlsStack};
+use contracts::{
+    effective_bypass_entries, AppConfig, BypassPolicy, CertAuthority, ConnectHandler,
+    ContractError, TlsStack,
+};
 
 pub use bypass::DefaultBypassPolicy;
 pub use ca::LocalCertAuthority;
@@ -29,7 +33,8 @@ pub fn build_tls_stack(config: &AppConfig, data_dir: &Path) -> Result<TlsStack, 
         config.settings.ca_store_scope,
         data_dir.to_path_buf(),
     ));
-    let bypass_policy_concrete = Arc::new(DefaultBypassPolicy::new(config.bypass_entries.clone()));
+    let bypass_policy_concrete =
+        Arc::new(DefaultBypassPolicy::new(effective_bypass_entries(config)));
     let bypass_policy: Arc<dyn BypassPolicy> = bypass_policy_concrete;
     let connect_handler: Arc<dyn ConnectHandler> = Arc::new(MitmConnectHandler::new(
         Arc::clone(&local_ca),
@@ -166,6 +171,20 @@ mod tests {
                 seen_urls: std::sync::Mutex::new(Vec::new()),
             }
         }
+    }
+
+    /// Wie proxy-core: erst planen, dann die Entscheidung ausführen.
+    async fn run_planned(
+        handler: &MitmConnectHandler,
+        host: String,
+        port: u16,
+        stream: BoxedStream,
+        bridge: Arc<dyn DecryptedHttpBridge>,
+    ) -> Result<(), ContractError> {
+        let decision = handler.plan(&host, port);
+        handler
+            .handle_connect(host, port, stream, decision, bridge)
+            .await
     }
 
     #[async_trait]
@@ -310,7 +329,7 @@ mod tests {
     #[test]
     fn bypass_policy_matches_defaults_wildcards_and_pinning_fallbacks() {
         let cfg = AppConfig::default();
-        let policy = DefaultBypassPolicy::new(cfg.bypass_entries);
+        let policy = DefaultBypassPolicy::new(effective_bypass_entries(&cfg));
 
         // Banking
         for host in [
@@ -327,7 +346,12 @@ mod tests {
         }
 
         // Payment
-        for host in ["www.paypal.com", "api.stripe.com", "checkout.klarna.com", "live.adyen.com"] {
+        for host in [
+            "www.paypal.com",
+            "api.stripe.com",
+            "checkout.klarna.com",
+            "live.adyen.com",
+        ] {
             assert!(
                 matches!(policy.decide(host, 443), TlsDecision::Passthrough { .. }),
                 "Payment host {host} must be bypassed"
@@ -440,7 +464,7 @@ mod tests {
         ));
         assert!(ca.is_ready_for_mitm());
 
-        let bypass = Arc::new(DefaultBypassPolicy::from_exact_entries(Vec::new()));
+        let bypass = Arc::new(DefaultBypassPolicy::new(Vec::new()));
         let upstream_client_cfg = build_client_config_trusting(&[upstream_cert_der]);
         let handler = Arc::new(MitmConnectHandler::with_upstream_tls_config(
             ca,
@@ -456,16 +480,24 @@ mod tests {
         let bridge_clone: Arc<dyn DecryptedHttpBridge> = bridge.clone();
         let mitm_task = tokio::spawn(async move {
             let boxed: BoxedStream = Box::pin(server_io);
-            handler_clone
-                .handle_connect("127.0.0.1".to_string(), upstream_port, boxed, bridge_clone)
-                .await
+            run_planned(
+                handler_clone.as_ref(),
+                "127.0.0.1".to_string(),
+                upstream_port,
+                boxed,
+                bridge_clone,
+            )
+            .await
         });
 
         // Client trusts ONLY our local Root CA (not the upstream self-signed server cert!)
         let client_tls_cfg = build_client_config_trusting(&[root_ca_der]);
         let connector = TlsConnector::from(client_tls_cfg);
         let client_tls = connector
-            .connect(ServerName::try_from("127.0.0.1".to_string()).unwrap(), client_io)
+            .connect(
+                ServerName::try_from("127.0.0.1".to_string()).unwrap(),
+                client_io,
+            )
             .await
             .expect("Client TLS handshake with MITM leaf cert must succeed");
 
@@ -542,7 +574,7 @@ mod tests {
         ));
         ca.install_to_windows_store().await.unwrap();
 
-        let bypass = Arc::new(DefaultBypassPolicy::from_exact_entries(Vec::new()));
+        let bypass = Arc::new(DefaultBypassPolicy::new(Vec::new()));
         let upstream_cfg = build_client_config_trusting(&[]);
         let handler = Arc::new(MitmConnectHandler::with_upstream_tls_config(
             ca,
@@ -556,9 +588,14 @@ mod tests {
 
         let mitm_task = tokio::spawn(async move {
             let boxed: BoxedStream = Box::pin(server_io);
-            handler
-                .handle_connect("pinned.service.test".to_string(), 443, boxed, bridge)
-                .await
+            run_planned(
+                handler.as_ref(),
+                "pinned.service.test".to_string(),
+                443,
+                boxed,
+                bridge,
+            )
+            .await
         });
 
         // Client with empty root store rejects our MITM leaf cert (simulates cert pinning -> UnknownCA alert)
@@ -572,7 +609,10 @@ mod tests {
         assert!(client_res.is_err(), "Pinning client must reject MITM cert");
 
         let mitm_res = mitm_task.await.unwrap();
-        assert!(mitm_res.is_err(), "MITM handshake must return error on client alert");
+        assert!(
+            mitm_res.is_err(),
+            "MITM handshake must return error on client alert"
+        );
 
         // Subsequent connections to this host must automatically bypass!
         assert_eq!(
@@ -597,7 +637,7 @@ mod tests {
             tmp.path().to_path_buf(),
             store,
         ));
-        let bypass = Arc::new(DefaultBypassPolicy::from_exact_entries(Vec::new()));
+        let bypass = Arc::new(DefaultBypassPolicy::new(Vec::new()));
         let handler = Arc::new(MitmConnectHandler::with_upstream_tls_config(
             ca,
             bypass,
@@ -609,15 +649,23 @@ mod tests {
         let bridge: Arc<dyn DecryptedHttpBridge> = Arc::new(MockFilterBridge::new());
         let mitm_task = tokio::spawn(async move {
             let boxed: BoxedStream = Box::pin(server_io);
-            handler
-                .handle_connect("127.0.0.1".to_string(), upstream_port, boxed, bridge)
-                .await
+            run_planned(
+                handler.as_ref(),
+                "127.0.0.1".to_string(),
+                upstream_port,
+                boxed,
+                bridge,
+            )
+            .await
         });
 
         // Client trusts ONLY the upstream server cert -> handshake succeeds ONLY if passthrough happened!
         let connector = TlsConnector::from(build_client_config_trusting(&[upstream_cert_der]));
         let client_tls = connector
-            .connect(ServerName::try_from("127.0.0.1".to_string()).unwrap(), client_io)
+            .connect(
+                ServerName::try_from("127.0.0.1".to_string()).unwrap(),
+                client_io,
+            )
             .await
             .expect("Transparent passthrough TLS handshake directly with upstream must succeed");
 
@@ -665,26 +713,38 @@ mod tests {
         // Case A: https_inspection_enabled = false -> passthrough even with installed CA
         let handler_disabled = Arc::new(MitmConnectHandler::with_upstream_tls_config(
             Arc::clone(&ca),
-            Arc::new(DefaultBypassPolicy::from_exact_entries(Vec::new())),
+            Arc::new(DefaultBypassPolicy::new(Vec::new())),
             false,
             build_client_config_trusting(&[]),
         ));
         let (client_io, server_io) = tokio::io::duplex(64 * 1024);
         let bridge: Arc<dyn DecryptedHttpBridge> = Arc::new(MockFilterBridge::new());
         let task_a = tokio::spawn(async move {
-            handler_disabled
-                .handle_connect("127.0.0.1".to_string(), upstream_port, Box::pin(server_io), bridge)
-                .await
+            run_planned(
+                handler_disabled.as_ref(),
+                "127.0.0.1".to_string(),
+                upstream_port,
+                Box::pin(server_io),
+                bridge,
+            )
+            .await
         });
-        let connector = TlsConnector::from(build_client_config_trusting(std::slice::from_ref(&upstream_cert_der)));
+        let connector = TlsConnector::from(build_client_config_trusting(std::slice::from_ref(
+            &upstream_cert_der,
+        )));
         let client_tls = connector
-            .connect(ServerName::try_from("127.0.0.1".to_string()).unwrap(), client_io)
+            .connect(
+                ServerName::try_from("127.0.0.1".to_string()).unwrap(),
+                client_io,
+            )
             .await
             .expect("Passthrough when https_inspection_enabled=false must succeed directly");
         let (mut sender, conn) = hyper::client::conn::http1::handshake(TokioIo::new(client_tls))
             .await
             .unwrap();
-        let conn_a = tokio::spawn(async move { let _ = conn.await; });
+        let conn_a = tokio::spawn(async move {
+            let _ = conn.await;
+        });
         let resp = sender
             .send_request(
                 Request::builder()
@@ -701,7 +761,7 @@ mod tests {
         let _ = task_a.await;
 
         // Case B: host explicitly bypassed -> passthrough even with https_inspection_enabled=true & installed CA
-        let bypass = Arc::new(DefaultBypassPolicy::from_exact_entries(vec![BypassEntry {
+        let bypass = Arc::new(DefaultBypassPolicy::new(vec![BypassEntry {
             pattern: "127.0.0.1".to_string(),
             category: BypassCategory::UserCustom,
             enabled: true,
@@ -717,19 +777,29 @@ mod tests {
         let (client_io, server_io) = tokio::io::duplex(64 * 1024);
         let bridge: Arc<dyn DecryptedHttpBridge> = Arc::new(MockFilterBridge::new());
         let task_b = tokio::spawn(async move {
-            handler_bypassed
-                .handle_connect("127.0.0.1".to_string(), upstream_port, Box::pin(server_io), bridge)
-                .await
+            run_planned(
+                handler_bypassed.as_ref(),
+                "127.0.0.1".to_string(),
+                upstream_port,
+                Box::pin(server_io),
+                bridge,
+            )
+            .await
         });
         let connector = TlsConnector::from(build_client_config_trusting(&[upstream_cert_der]));
         let client_tls = connector
-            .connect(ServerName::try_from("127.0.0.1".to_string()).unwrap(), client_io)
+            .connect(
+                ServerName::try_from("127.0.0.1".to_string()).unwrap(),
+                client_io,
+            )
             .await
             .expect("Passthrough for bypassed host must succeed directly");
         let (mut sender, conn) = hyper::client::conn::http1::handshake(TokioIo::new(client_tls))
             .await
             .unwrap();
-        let conn_b = tokio::spawn(async move { let _ = conn.await; });
+        let conn_b = tokio::spawn(async move {
+            let _ = conn.await;
+        });
         let resp = sender
             .send_request(
                 Request::builder()
@@ -833,9 +903,7 @@ mod tests {
                                     Some("chat")
                                 );
                                 assert_eq!(
-                                    req.headers()
-                                        .get("origin")
-                                        .and_then(|v| v.to_str().ok()),
+                                    req.headers().get("origin").and_then(|v| v.to_str().ok()),
                                     Some("https://discord.example")
                                 );
 
@@ -863,7 +931,10 @@ mod tests {
                                         .status(StatusCode::SWITCHING_PROTOCOLS)
                                         .header("connection", "Upgrade")
                                         .header("upgrade", "websocket")
-                                        .header("sec-websocket-accept", "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
+                                        .header(
+                                            "sec-websocket-accept",
+                                            "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=",
+                                        )
                                         .header("sec-websocket-protocol", "chat")
                                         .body(Full::new(Bytes::new()))
                                         .unwrap(),
@@ -900,7 +971,7 @@ mod tests {
         ca.install_to_windows_store().await.unwrap();
         let root_ca_der = ca.root_cert_der().unwrap();
 
-        let bypass = Arc::new(DefaultBypassPolicy::from_exact_entries(Vec::new()));
+        let bypass = Arc::new(DefaultBypassPolicy::new(Vec::new()));
         let handler = Arc::new(MitmConnectHandler::with_upstream_tls_config(
             ca,
             bypass,
@@ -912,14 +983,22 @@ mod tests {
         let (client_io, server_io) = tokio::io::duplex(64 * 1024);
         let bridge_clone: Arc<dyn DecryptedHttpBridge> = bridge.clone();
         let mitm_task = tokio::spawn(async move {
-            handler
-                .handle_connect("127.0.0.1".to_string(), upstream_port, Box::pin(server_io), bridge_clone)
-                .await
+            run_planned(
+                handler.as_ref(),
+                "127.0.0.1".to_string(),
+                upstream_port,
+                Box::pin(server_io),
+                bridge_clone,
+            )
+            .await
         });
 
         let connector = TlsConnector::from(build_client_config_trusting(&[root_ca_der]));
         let client_tls = connector
-            .connect(ServerName::try_from("127.0.0.1".to_string()).unwrap(), client_io)
+            .connect(
+                ServerName::try_from("127.0.0.1".to_string()).unwrap(),
+                client_io,
+            )
             .await
             .expect("Client TLS handshake with MITM leaf cert must succeed");
 
@@ -1003,7 +1082,7 @@ mod tests {
         ca.install_to_windows_store().await.unwrap();
         let root_ca_der = ca.root_cert_der().unwrap();
 
-        let bypass = Arc::new(DefaultBypassPolicy::from_exact_entries(Vec::new()));
+        let bypass = Arc::new(DefaultBypassPolicy::new(Vec::new()));
         let handler = Arc::new(MitmConnectHandler::with_upstream_tls_config(
             ca,
             bypass,
@@ -1015,14 +1094,22 @@ mod tests {
         let (client_io, server_io) = tokio::io::duplex(64 * 1024);
         let bridge_clone: Arc<dyn DecryptedHttpBridge> = bridge.clone();
         let mitm_task = tokio::spawn(async move {
-            handler
-                .handle_connect("127.0.0.1".to_string(), upstream_port, Box::pin(server_io), bridge_clone)
-                .await
+            run_planned(
+                handler.as_ref(),
+                "127.0.0.1".to_string(),
+                upstream_port,
+                Box::pin(server_io),
+                bridge_clone,
+            )
+            .await
         });
 
         let connector = TlsConnector::from(build_client_config_trusting(&[root_ca_der]));
         let client_tls = connector
-            .connect(ServerName::try_from("127.0.0.1".to_string()).unwrap(), client_io)
+            .connect(
+                ServerName::try_from("127.0.0.1".to_string()).unwrap(),
+                client_io,
+            )
             .await
             .unwrap();
 

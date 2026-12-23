@@ -10,9 +10,9 @@ use std::time::Duration;
 
 use app_runtime::{ConfigStore, RuntimeController, RuntimeOptions};
 use contracts::{
-    AppConfig, AppController, BypassCategory, CaStoreScope, ControlCommand, ControlPayload,
-    ControlRequest, ControlResponse, LoopbackAddr, ProxySnapshot, SystemProxyManager,
-    DEFAULT_CONTROL_PIPE_NAME,
+    effective_bypass_entries, AppConfig, AppController, BypassCategory, CaStoreScope,
+    ControlCommand, ControlPayload, ControlRequest, ControlResponse, LoopbackAddr, ProxySnapshot,
+    SystemProxyManager, DEFAULT_CONTROL_PIPE_NAME,
 };
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
@@ -47,7 +47,10 @@ fn collect_rs_files(root: &Path, out: &mut Vec<PathBuf>) {
         let name = entry.file_name();
         let name_str = name.to_string_lossy();
         if path.is_dir() {
-            if matches!(name_str.as_ref(), "target" | "node_modules" | ".git" | "dist") {
+            if matches!(
+                name_str.as_ref(),
+                "target" | "node_modules" | ".git" | "dist"
+            ) {
                 continue;
             }
             // Test-Crate selbst überspringen (enthält bewusste Negativ-Testwerte)
@@ -66,7 +69,9 @@ fn collect_rs_files(root: &Path, out: &mut Vec<PathBuf>) {
 
 /// Schneidet `#[cfg(test)]`-Blöcke am Dateiende ab, sodass nur Produktionscode geprüft wird.
 fn strip_cfg_test_tail(src: &str) -> &str {
-    src.find("#[cfg(test)]").map(|idx| &src[..idx]).unwrap_or(src)
+    src.find("#[cfg(test)]")
+        .map(|idx| &src[..idx])
+        .unwrap_or(src)
 }
 
 #[test]
@@ -193,8 +198,7 @@ fn runtime_loopback_and_security_defaults() {
     assert_eq!(cfg.settings.control_pipe_name, DEFAULT_CONTROL_PIPE_NAME);
 
     // 3. Pflicht-Bypass-Kategorien müssen ab Werk aktiv sein
-    let categories: Vec<BypassCategory> = cfg
-        .bypass_entries
+    let categories: Vec<BypassCategory> = effective_bypass_entries(&cfg)
         .iter()
         .filter(|e| e.enabled && e.builtin)
         .map(|e| e.category)
@@ -281,14 +285,20 @@ async fn multi_client_concurrent_named_pipe_ipc() {
             let mut reader = BufReader::new(read_half);
 
             let ping_id = format!("c{worker_idx}-ping");
-            let pong = send_ipc_cmd(&mut write_half, &mut reader, &ping_id, ControlCommand::Ping).await;
+            let pong =
+                send_ipc_cmd(&mut write_half, &mut reader, &ping_id, ControlCommand::Ping).await;
             assert!(pong.ok, "Ping fehlgeschlagen: {pong:?}");
             assert_eq!(pong.id, ping_id);
             assert!(matches!(pong.payload, Some(ControlPayload::Pong { .. })));
 
             let status_id = format!("c{worker_idx}-status");
-            let status =
-                send_ipc_cmd(&mut write_half, &mut reader, &status_id, ControlCommand::GetStatus).await;
+            let status = send_ipc_cmd(
+                &mut write_half,
+                &mut reader,
+                &status_id,
+                ControlCommand::GetStatus,
+            )
+            .await;
             assert!(status.ok);
             assert_eq!(status.id, status_id);
             assert!(matches!(status.payload, Some(ControlPayload::Status(_))));
@@ -306,7 +316,10 @@ async fn multi_client_concurrent_named_pipe_ipc() {
                 },
             )
             .await;
-            assert!(add_bypass.ok, "AddBypassDomain fehlgeschlagen: {add_bypass:?}");
+            assert!(
+                add_bypass.ok,
+                "AddBypassDomain fehlgeschlagen: {add_bypass:?}"
+            );
 
             let cosmetic_off = send_ipc_cmd(
                 &mut write_half,
@@ -401,9 +414,21 @@ async fn multi_client_concurrent_named_pipe_ipc() {
     assert!(err_resp.error.is_some());
 
     // Danach funktioniert Resume + Ping auf derselben Verbindung weiter
-    let resume = send_ipc_cmd(&mut write_half, &mut reader, "final-resume", ControlCommand::Resume).await;
+    let resume = send_ipc_cmd(
+        &mut write_half,
+        &mut reader,
+        "final-resume",
+        ControlCommand::Resume,
+    )
+    .await;
     assert!(resume.ok);
-    let pong = send_ipc_cmd(&mut write_half, &mut reader, "final-ping", ControlCommand::Ping).await;
+    let pong = send_ipc_cmd(
+        &mut write_half,
+        &mut reader,
+        "final-ping",
+        ControlCommand::Ping,
+    )
+    .await;
     assert!(pong.ok);
 
     drop(write_half);
@@ -438,8 +463,12 @@ async fn config_persistence_roundtrip_and_crash_recovery_stress() {
         settings.proxy_port = 8891;
         ctrl.update_settings(settings).await.unwrap();
 
-        ctrl.quick_allow_domain("allow-persist.example").await.unwrap();
-        ctrl.quick_block_domain("block-persist.example").await.unwrap();
+        ctrl.quick_allow_domain("allow-persist.example")
+            .await
+            .unwrap();
+        ctrl.quick_block_domain("block-persist.example")
+            .await
+            .unwrap();
         ctrl.set_domain_cosmetic_disabled("cosmetic-off.example", true)
             .await
             .unwrap();
@@ -476,7 +505,11 @@ async fn config_persistence_roundtrip_and_crash_recovery_stress() {
         assert_eq!(loaded.settings.list_update_interval_hours, 12);
         assert_eq!(loaded.settings.proxy_port, 8891);
         assert!(ctrl2.domain_stats("allow-persist.example").is_whitelisted);
-        assert!(ctrl2.domain_stats("block-persist.example").is_blocked_by_user);
+        assert!(
+            ctrl2
+                .domain_stats("block-persist.example")
+                .is_blocked_by_user
+        );
         assert!(ctrl2.domain_stats("cosmetic-off.example").cosmetic_disabled);
         assert!(loaded
             .bypass_entries
@@ -556,7 +589,10 @@ async fn config_persistence_roundtrip_and_crash_recovery_stress() {
         assert_eq!(restored.proxy_enable, original.proxy_enable);
         assert_eq!(restored.proxy_server, original.proxy_server);
         assert_eq!(restored.proxy_override, original.proxy_override);
-        assert!(!backup.path().exists(), "Szenario {idx}: Backup muss gelöscht sein");
+        assert!(
+            !backup.path().exists(),
+            "Szenario {idx}: Backup muss gelöscht sein"
+        );
 
         // Anschließend regulärer Start + Stop-Zyklus darf Originalzustand nicht beschädigen
         let running_status = ctrl.start_protection().await.unwrap();

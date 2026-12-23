@@ -1,11 +1,15 @@
 use std::collections::HashSet;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use contracts::{
-    default_bypass_entries, default_filter_lists, default_user_rules, AppConfig, ContractError,
-    UserRuleKind, DEFAULT_PROXY_OVERRIDE,
+    bypass_key, default_filter_lists, is_catalog_domain, AppConfig, BypassCategory, BypassEntry,
+    ContractError, CURRENT_SCHEMA_VERSION,
 };
+use tracing::warn;
+
+use crate::legacy::{BUILTIN_ALLOW_PREFIX, BYPASS_PATTERNS_V5, PROXY_OVERRIDE_V5};
 
 pub const CONFIG_FILE_NAME: &str = "config.json";
 
@@ -32,13 +36,22 @@ impl ConfigStore {
             return Ok(cfg);
         }
         let bytes = fs::read(&self.path)?;
-        let mut cfg: AppConfig = serde_json::from_slice(&bytes)
-            .map_err(|e| ContractError::ConfigError(format!("config.json ungültig: {e}")))?;
+        let mut cfg: AppConfig = match serde_json::from_slice(&bytes) {
+            Ok(cfg) => cfg,
+            Err(err) => {
+                // Eine kaputte Datei (z. B. nach Stromausfall) darf den Start nicht verhindern.
+                let broken = self.path.with_extension("defekt.json");
+                warn!(error = %err, backup = %broken.display(), "config.json unlesbar, starte mit Standardwerten");
+                fs::rename(&self.path, &broken)?;
+                let cfg = AppConfig::default();
+                self.save(&cfg)?;
+                return Ok(cfg);
+            }
+        };
 
         // Nahtlose Migration: fehlende Builtin-Listen aus default_filter_lists() ergänzen,
         // ohne bestehende Aktivierungsstände, Regelzahlen, ETags oder eigene Listen zu überschreiben.
-        let existing_ids: HashSet<String> =
-            cfg.filter_lists.iter().map(|l| l.id.clone()).collect();
+        let existing_ids: HashSet<String> = cfg.filter_lists.iter().map(|l| l.id.clone()).collect();
         let mut migrated = false;
         for builtin in default_filter_lists() {
             if !existing_ids.contains(&builtin.id) {
@@ -47,68 +60,8 @@ impl ConfigStore {
             }
         }
 
-        // Einmalige Migration auf schema_version 4 (v1/v2/v3 -> v4):
-        // Ergänzt fehlende Builtin-Bypass-Einträge (inkl. Spotify, Discord, TeamSpeak, Gaming,
-        // Twitch-Chat, Windows-NCSI, Cloud/Passwort-Manager, Cloudflare Challenges/Access) und
-        // fehlende AllowDomain-Einträge aus default_user_rules(), ohne spätere manuelle
-        // Änderungen/Löschungen (ab v4) zu überschreiben.
-        if cfg.schema_version < 4 {
-            let existing_bypass: HashSet<String> = cfg
-                .bypass_entries
-                .iter()
-                .map(|b| b.pattern.trim().to_ascii_lowercase())
-                .collect();
-            for entry in default_bypass_entries() {
-                let key = entry.pattern.trim().to_ascii_lowercase();
-                if !existing_bypass.contains(&key) {
-                    cfg.bypass_entries.push(entry);
-                }
-            }
-
-            let existing_domains: HashSet<String> = cfg
-                .user_rules
-                .iter()
-                .filter(|r| matches!(r.kind, UserRuleKind::AllowDomain | UserRuleKind::BlockDomain))
-                .map(|r| normalize_rule_domain(&r.value))
-                .collect();
-            for rule in default_user_rules() {
-                let key = normalize_rule_domain(&rule.value);
-                if !existing_domains.contains(&key) {
-                    cfg.user_rules.push(rule);
-                }
-            }
-
-            cfg.schema_version = 4;
-            migrated = true;
-        }
-
-        // Einmalige Migration auf schema_version 5:
-        // Ergänzt direkte Windows-ProxyOverride-Ausnahmen (0 ms Proxy-Hop für Discord VC,
-        // TeamSpeak, Steam, Riot, Battle.net & Spotify) ohne eigene Einträge zu verlieren.
-        if cfg.schema_version < 5 {
-            let mut parts: Vec<String> = cfg
-                .settings
-                .proxy_override
-                .split(';')
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("<local>"))
-                .collect();
-            let mut seen: HashSet<String> =
-                parts.iter().map(|s| s.to_ascii_lowercase()).collect();
-
-            for item in DEFAULT_PROXY_OVERRIDE.split(';') {
-                let trimmed = item.trim();
-                if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("<local>") {
-                    continue;
-                }
-                let lower = trimmed.to_ascii_lowercase();
-                if seen.insert(lower) {
-                    parts.push(trimmed.to_string());
-                }
-            }
-            parts.push("<local>".to_string());
-            cfg.settings.proxy_override = parts.join(";");
-            cfg.schema_version = 5;
+        if cfg.schema_version < CURRENT_SCHEMA_VERSION {
+            migrate_to_app_catalog(&mut cfg);
             migrated = true;
         }
 
@@ -126,23 +79,72 @@ impl ConfigStore {
         let bytes = serde_json::to_vec_pretty(config)
             .map_err(|e| ContractError::ConfigError(format!("config.json serialisieren: {e}")))?;
         let tmp = self.path.with_extension("json.tmp");
-        fs::write(&tmp, bytes)?;
+        // Erst vollständig auf die Platte, dann umbenennen: sonst droht nach Stromausfall eine leere Datei.
+        let mut file = fs::File::create(&tmp)?;
+        file.write_all(&bytes)?;
+        file.sync_all()?;
+        drop(file);
         fs::rename(&tmp, &self.path)?;
         Ok(())
     }
 }
 
-fn normalize_rule_domain(raw: &str) -> String {
-    raw.trim()
-        .trim_end_matches('.')
-        .to_ascii_lowercase()
+/// Schema 6: Die Werks-Ausnahmen und die mitgelieferte Whitelist wandern in den App-Katalog.
+/// `config.json` behält nur eigene Einträge und bewusst abgewählte Werks-Ausnahmen.
+fn migrate_to_app_catalog(cfg: &mut AppConfig) {
+    let legacy: HashSet<String> = BYPASS_PATTERNS_V5.iter().map(|p| bypass_key(p)).collect();
+    let active: HashSet<String> = cfg
+        .bypass_entries
+        .iter()
+        .filter(|e| e.enabled)
+        .map(|e| bypass_key(&e.pattern))
+        .collect();
+    cfg.bypass_entries
+        .retain(|e| !e.builtin && !is_catalog_domain(&e.pattern));
+
+    // Vor Schema 4 hieß „fehlt“ nur „gab es noch nicht“. Erst danach war es eine Entscheidung.
+    if cfg.schema_version >= 4 {
+        let mut removed: Vec<_> = legacy.difference(&active).cloned().collect();
+        removed.sort();
+        cfg.bypass_entries
+            .extend(removed.into_iter().map(disabled_builtin));
+    }
+
+    cfg.user_rules
+        .retain(|r| !r.id.starts_with(BUILTIN_ALLOW_PREFIX));
+
+    let own_override: Vec<&str> = cfg
+        .settings
+        .proxy_override
+        .split(';')
+        .map(str::trim)
+        .filter(|item| {
+            !item.is_empty()
+                && !PROXY_OVERRIDE_V5
+                    .iter()
+                    .any(|v5| v5.eq_ignore_ascii_case(item))
+        })
+        .collect();
+    cfg.settings.proxy_override = own_override.join(";");
+    cfg.schema_version = CURRENT_SCHEMA_VERSION;
+}
+
+/// Eintrag, der eine Werks-Ausnahme gezielt abschaltet.
+pub(crate) fn disabled_builtin(domain: String) -> BypassEntry {
+    BypassEntry {
+        pattern: domain,
+        category: BypassCategory::UserCustom,
+        enabled: false,
+        builtin: true,
+        note: Some("Standard-Ausnahme abgeschaltet".to_string()),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use chrono::Utc;
-    use contracts::{FilterListEntry, FilterListFormat};
+    use contracts::{FilterListEntry, FilterListFormat, UserRule, UserRuleKind};
     use uuid::Uuid;
 
     #[test]
@@ -253,164 +255,113 @@ mod tests {
     }
 
     #[test]
-    fn defaults_contain_no_duplicate_bypass_or_whitelist_entries() {
-        let bypass = default_bypass_entries();
-        let bypass_keys: HashSet<String> = bypass
-            .iter()
-            .map(|b| b.pattern.trim().to_ascii_lowercase())
-            .collect();
-        assert_eq!(bypass.len(), bypass_keys.len(), "Doppelte Bypass-Patterns gefunden");
-        assert!(bypass.len() >= 100);
-        // Nicht pauschal ganz *.twitch.tv im Bypass
-        assert!(!bypass_keys.contains("*.twitch.tv"));
+    fn catalog_covers_every_legacy_bypass() {
+        for pattern in BYPASS_PATTERNS_V5 {
+            let covered = contracts::effective_bypass_entries(&AppConfig::default())
+                .iter()
+                .any(|e| {
+                    let (new, old) = (bypass_key(&e.pattern), bypass_key(pattern));
+                    old == new || old.ends_with(&format!(".{new}"))
+                });
+            assert!(covered, "{pattern} fehlt im App-Katalog");
+        }
+    }
 
-        let rules = default_user_rules();
-        let rule_ids: HashSet<String> = rules.iter().map(|r| r.id.clone()).collect();
-        let rule_domains: HashSet<String> = rules
-            .iter()
-            .map(|r| normalize_rule_domain(&r.value))
-            .collect();
-        assert_eq!(rules.len(), rule_ids.len(), "Doppelte Whitelist-IDs gefunden");
-        assert_eq!(rules.len(), rule_domains.len(), "Doppelte Whitelist-Domains gefunden");
-        assert_eq!(AppConfig::default().schema_version, 5);
+    fn entry(pattern: &str, builtin: bool) -> BypassEntry {
+        BypassEntry {
+            pattern: pattern.to_string(),
+            category: BypassCategory::Auth,
+            enabled: true,
+            builtin,
+            note: None,
+        }
+    }
+
+    fn v5_config() -> AppConfig {
+        let mut cfg = AppConfig {
+            schema_version: 5,
+            bypass_entries: BYPASS_PATTERNS_V5.iter().map(|p| entry(p, true)).collect(),
+            user_rules: ["builtin-allow-discord-com", "eigene-regel"]
+                .map(|id| UserRule {
+                    id: id.to_string(),
+                    kind: UserRuleKind::AllowDomain,
+                    value: "example.org".to_string(),
+                    enabled: true,
+                    note: None,
+                })
+                .to_vec(),
+            ..Default::default()
+        };
+        cfg.settings.proxy_override = format!("intranet.firma.de;{}", PROXY_OVERRIDE_V5.join(";"));
+        cfg
     }
 
     #[test]
-    fn migrates_v1_and_v2_to_v3_and_respects_user_deletion() {
-        let dir = std::env::temp_dir().join(format!("netshield-cfg-v3-{}", Uuid::new_v4()));
+    fn migrates_v5_to_catalog_and_keeps_user_decisions() {
+        let dir = std::env::temp_dir().join(format!("netshield-cfg-v6-{}", Uuid::new_v4()));
+        let store = ConfigStore::in_dir(&dir);
+
+        let mut v5 = v5_config();
+        v5.bypass_entries.retain(|e| e.pattern != "*.discord.media");
+        v5.bypass_entries.push(entry("meine-firma.example", false));
+        store.save(&v5).unwrap();
+
+        let cfg = store.load_or_default().unwrap();
+        assert_eq!(cfg.schema_version, CURRENT_SCHEMA_VERSION);
+        // Übrig bleiben nur die eigene Ausnahme und die bewusst gelöschte Werks-Ausnahme.
+        let left: Vec<_> = cfg
+            .bypass_entries
+            .iter()
+            .map(|e| (e.pattern.as_str(), e.enabled))
+            .collect();
+        assert_eq!(
+            left,
+            [("meine-firma.example", true), ("discord.media", false)]
+        );
+        assert_eq!(cfg.user_rules.len(), 1);
+        assert_eq!(cfg.user_rules[0].id, "eigene-regel");
+        assert_eq!(cfg.settings.proxy_override, "intranet.firma.de");
+        assert!(cfg.settings.browser_only_inspection);
+
+        // Zweites Laden ändert nichts mehr.
+        let before = fs::read(store.path()).unwrap();
+        store.load_or_default().unwrap();
+        assert_eq!(before, fs::read(store.path()).unwrap());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_installations_get_missing_defaults_instead_of_tombstones() {
+        let mut v1 = AppConfig {
+            schema_version: 1,
+            ..Default::default()
+        };
+        migrate_to_app_catalog(&mut v1);
+        assert!(v1.bypass_entries.is_empty());
+    }
+
+    #[test]
+    fn broken_or_incomplete_config_never_blocks_the_start() {
+        let dir = std::env::temp_dir().join(format!("netshield-cfg-broken-{}", Uuid::new_v4()));
         fs::create_dir_all(&dir).unwrap();
         let store = ConfigStore::in_dir(&dir);
 
-        // 1. v1 -> v3 Migration mit eigener BlockDomain auf scdn.co
-        let mut v1 = AppConfig {
-            schema_version: 1,
-            user_rules: vec![contracts::UserRule {
-                id: "user-block-scdn".to_string(),
-                kind: UserRuleKind::BlockDomain,
-                value: "scdn.co".to_string(),
-                enabled: true,
-                note: Some("Bewusste Nutzerregel".to_string()),
-            }],
-            ..Default::default()
-        };
-        v1.bypass_entries
-            .retain(|b| !b.pattern.contains("spotify") && !b.pattern.contains("discord") && !b.pattern.contains("riot"));
-        store.save(&v1).unwrap();
+        fs::write(store.path(), b"{ kaputt").unwrap();
+        let cfg = store.load_or_default().unwrap();
+        assert_eq!(cfg.schema_version, CURRENT_SCHEMA_VERSION);
+        assert_eq!(
+            fs::read(dir.join("config.defekt.json")).unwrap(),
+            b"{ kaputt"
+        );
 
-        let migrated_v1 = store.load_or_default().unwrap();
-        assert_eq!(migrated_v1.schema_version, 5);
-        assert!(migrated_v1
-            .settings
-            .proxy_override
-            .contains("*.discord.media"));
-        assert!(migrated_v1
-            .settings
-            .proxy_override
-            .ends_with("<local>"));
-
-        for pattern in [
-            "*.spotify.com",
-            "*.scdn.co",
-            "*.discord.com",
-            "*.teamspeak.com",
-            "*.riotgames.com",
-            "*.battle.net",
-            "irc-ws.chat.twitch.tv",
-            "*.msftconnecttest.com",
-            "*.1password.com",
-            "*.bitwarden.com",
-            "*.github.com",
-            "challenges.cloudflare.com",
-            "*.cloudflareaccess.com",
-        ] {
-            assert!(
-                migrated_v1
-                    .bypass_entries
-                    .iter()
-                    .any(|b| b.pattern == pattern && b.enabled && b.builtin),
-                "Fehlender Bypass nach v1->v3: {pattern}"
-            );
-        }
-
-        // Bestehende BlockDomain auf scdn.co darf nicht durch AllowDomain überschrieben werden
-        assert!(!migrated_v1
-            .user_rules
-            .iter()
-            .any(|r| r.id == "builtin-allow-scdn-co"));
-        assert!(migrated_v1
-            .user_rules
-            .iter()
-            .any(|r| r.id == "user-block-scdn" && r.kind == UserRuleKind::BlockDomain));
-
-        for id in [
-            "builtin-allow-spotify-com",
-            "builtin-allow-discord-com",
-            "builtin-allow-teamspeak-com",
-            "builtin-allow-riotgames-com",
-            "builtin-allow-twitch-irc-ws",
-            "builtin-allow-msftconnecttest-com",
-            "builtin-allow-1password-com",
-            "builtin-allow-bitwarden-com",
-            "builtin-allow-challenges-cloudflare-com",
-            "builtin-allow-cloudflareaccess-com",
-        ] {
-            assert!(
-                migrated_v1.user_rules.iter().any(|r| r.id == id && r.enabled),
-                "Fehlende Whitelist nach v1->v3: {id}"
-            );
-        }
-
-        // 2. v2 -> v3 Migration (Spotify bereits vorhanden, Discord/Gaming/Twitch fehlen noch)
-        let mut v2 = AppConfig {
-            schema_version: 2,
-            ..Default::default()
-        };
-        v2.bypass_entries
-            .retain(|b| !b.pattern.contains("discord") && !b.pattern.contains("twitch"));
-        v2.user_rules
-            .retain(|r| !r.id.contains("discord") && !r.id.contains("riotgames"));
-        store.save(&v2).unwrap();
-
-        let migrated_v2 = store.load_or_default().unwrap();
-        assert_eq!(migrated_v2.schema_version, 5);
-        assert!(migrated_v2
-            .bypass_entries
-            .iter()
-            .any(|b| b.pattern == "*.discord.com"));
-        assert!(migrated_v2
-            .bypass_entries
-            .iter()
-            .any(|b| b.pattern == "irc-ws.chat.twitch.tv"));
-        assert!(migrated_v2
-            .user_rules
-            .iter()
-            .any(|r| r.id == "builtin-allow-discord-com"));
-        assert!(migrated_v2
-            .user_rules
-            .iter()
-            .any(|r| r.id == "builtin-allow-riotgames-com"));
-
-        // 3. Nutzer löscht Regeln bei schema_version == 3 -> bleibt respektiert
-        let mut edited = migrated_v2;
-        edited
-            .user_rules
-            .retain(|r| r.id != "builtin-allow-discord-com");
-        edited
-            .bypass_entries
-            .retain(|b| b.pattern != "*.discord.media");
-        store.save(&edited).unwrap();
-
-        let reloaded = store.load_or_default().unwrap();
-        assert_eq!(reloaded.schema_version, 5);
-        assert!(!reloaded
-            .user_rules
-            .iter()
-            .any(|r| r.id == "builtin-allow-discord-com"));
-        assert!(!reloaded
-            .bypass_entries
-            .iter()
-            .any(|b| b.pattern == "*.discord.media"));
-
+        fs::write(
+            store.path(),
+            br#"{"schema_version":6,"settings":{"proxy_port":9001}}"#,
+        )
+        .unwrap();
+        let cfg = store.load_or_default().unwrap();
+        assert_eq!(cfg.settings.proxy_port, 9001);
+        assert_eq!(cfg.filter_lists.len(), default_filter_lists().len());
         let _ = fs::remove_dir_all(&dir);
     }
 }

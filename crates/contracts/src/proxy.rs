@@ -34,6 +34,9 @@ pub struct TrafficEvent {
     pub list_id: Option<String>,
     pub status_code: Option<u16>,
     pub cosmetic_applied: bool,
+    /// Dateiname des anfragenden Programms, falls ermittelbar (z. B. `chrome.exe`).
+    #[serde(default)]
+    pub process: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

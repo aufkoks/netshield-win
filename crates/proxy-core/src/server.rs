@@ -1,6 +1,7 @@
 use std::convert::Infallible;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
+use std::time::Duration;
 
 use contracts::{ContractError, FilterEngine, LoopbackAddr, TlsStack};
 use hyper::body::Incoming;
@@ -13,6 +14,7 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tracing::{debug, info, warn};
 
+use crate::client::ClientPolicy;
 use crate::connect_handler::handle_connect;
 use crate::http_handler::{build_upstream_client, HttpPipeline};
 use crate::telemetry::Telemetry;
@@ -41,6 +43,7 @@ impl ProxyServer {
         tls_stack: TlsStack,
         paused: Arc<AtomicBool>,
         telemetry: Arc<Telemetry>,
+        client_policy: Arc<ClientPolicy>,
     ) -> Result<ProxyHandle, ContractError> {
         let socket_addr = addr.to_socket_addr();
         let listener = TcpListener::bind(socket_addr).await.map_err(|e| {
@@ -51,6 +54,7 @@ impl ProxyServer {
 
         let pipeline = Arc::new(HttpPipeline {
             filter_engine,
+            bypass_policy: Arc::clone(&tls_stack.bypass_policy),
             telemetry: Arc::clone(&telemetry),
             paused,
             listen_port: bound_addr.port(),
@@ -74,6 +78,8 @@ impl ProxyServer {
                             Ok(pair) => pair,
                             Err(err) => {
                                 warn!(error = %err, "Accept-Fehler im Proxy-Server");
+                                // Ohne Pause würde z. B. „zu viele offene Sockets“ einen Kern auslasten.
+                                tokio::time::sleep(Duration::from_millis(50)).await;
                                 continue;
                             }
                         };
@@ -87,16 +93,27 @@ impl ProxyServer {
 
                         let pipeline = Arc::clone(&pipeline);
                         let tls_stack = tls_stack.clone();
+                        let client_policy = Arc::clone(&client_policy);
                         tokio::spawn(async move {
+                            let _ = stream.set_nodelay(true);
+                            let (client_port, proxy_port) = (peer_addr.port(), bound_addr.port());
+                            let Ok(client) = tokio::task::spawn_blocking(move || {
+                                Arc::new(client_policy.classify(client_port, proxy_port))
+                            })
+                            .await
+                            else {
+                                return;
+                            };
                             let io = TokioIo::new(stream);
                             let svc = service_fn(move |req: Request<Incoming>| {
                                 let pipeline = Arc::clone(&pipeline);
                                 let tls_stack = tls_stack.clone();
+                                let client = Arc::clone(&client);
                                 async move {
                                     let resp = if req.method() == Method::CONNECT {
-                                        handle_connect(req, pipeline, tls_stack).await
+                                        handle_connect(req, pipeline, client, tls_stack).await
                                     } else {
-                                        pipeline.handle_http(req).await
+                                        pipeline.handle_http(req, &client).await
                                     };
                                     Ok::<_, Infallible>(resp)
                                 }

@@ -54,7 +54,7 @@ pub fn run() {
     let initial_config = ConfigStore::in_dir(&data_dir)
         .load_or_default()
         .unwrap_or_default();
-    let manage_system_proxy = !no_sysproxy && initial_config.settings.manage_system_proxy;
+    let manage_system_proxy = !no_sysproxy;
     let bind_addr = LoopbackAddr::new(initial_config.settings.proxy_port);
 
     // 4. RuntimeController (WinInetProxyManager + Crash-Recovery) erzeugen.
@@ -111,9 +111,12 @@ pub fn run() {
             commands::add_bypass_domain,
             commands::remove_bypass_domain,
             commands::list_bypass_entries,
+            commands::list_app_profiles,
+            commands::set_app_profile_enabled,
             commands::list_filter_lists,
             commands::toggle_filter_list,
             commands::add_custom_list,
+            commands::remove_custom_list,
             commands::update_filter_lists,
             commands::install_ca,
             commands::uninstall_ca,

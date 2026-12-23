@@ -999,12 +999,18 @@ dependencies = [
  "contracts",
  "filter-engine",
  "flate2",
+ "futures-core",
  "http-body-util",
  "hyper",
  "hyper-util",
+ "proxy-core",
+ "rcgen",
+ "rustls",
+ "rustls-pki-types",
  "serde_json",
  "tls-ca",
  "tokio",
+ "tokio-rustls",
  "uuid",
  "win-sysproxy",
 ]
@@ -1457,6 +1463,7 @@ dependencies = [
  "hyper-util",
  "tokio",
  "tracing",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

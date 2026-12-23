@@ -14,3 +14,10 @@ hyper.workspace = true
 hyper-util.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Threading",
+] }

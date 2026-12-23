@@ -52,6 +52,7 @@ pub fn start_ipc_server(
                 connect_res = server.connect() => {
                     if let Err(err) = connect_res {
                         warn!(pipe = %pipe_name_log, error = %err, "Named-Pipe connect() fehlgeschlagen");
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
                         continue;
                     }
 
@@ -139,7 +140,9 @@ async fn read_line_bounded<R: AsyncBufReadExt + Unpin>(
         if let Some(pos) = available.iter().position(|&b| b == b'\n') {
             let take = pos + 1;
             if total + take > max_bytes {
-                return Err(ContractError::IpcError("IPC-Nachricht überschreitet Limit".to_string()));
+                return Err(ContractError::IpcError(
+                    "IPC-Nachricht überschreitet Limit".to_string(),
+                ));
             }
             out.extend_from_slice(&available[..take]);
             reader.consume(take);
@@ -148,7 +151,9 @@ async fn read_line_bounded<R: AsyncBufReadExt + Unpin>(
         }
         let len = available.len();
         if total + len > max_bytes {
-            return Err(ContractError::IpcError("IPC-Nachricht überschreitet Limit".to_string()));
+            return Err(ContractError::IpcError(
+                "IPC-Nachricht überschreitet Limit".to_string(),
+            ));
         }
         out.extend_from_slice(available);
         reader.consume(len);

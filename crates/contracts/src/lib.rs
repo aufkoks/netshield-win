@@ -1,3 +1,4 @@
+pub mod apps;
 pub mod config;
 pub mod controller;
 pub mod error;
@@ -8,6 +9,7 @@ pub mod proxy;
 pub mod tls;
 pub mod winproxy;
 
+pub use apps::*;
 pub use config::*;
 pub use controller::*;
 pub use error::*;

@@ -17,6 +17,43 @@ struct DomainCounters {
     bypassed: u64,
 }
 
+/// Ein Protokolleintrag, bevor Telemetrie ID und Zeitstempel vergibt.
+pub struct EventRecord {
+    pub method: String,
+    pub host: String,
+    pub url: String,
+    pub is_https: bool,
+    pub disposition: TrafficDisposition,
+    pub matched_rule: Option<String>,
+    pub list_id: Option<String>,
+    pub status_code: Option<u16>,
+    pub cosmetic_applied: bool,
+    pub process: Option<String>,
+}
+
+impl EventRecord {
+    pub fn new(
+        method: &str,
+        host: &str,
+        url: &str,
+        is_https: bool,
+        disposition: TrafficDisposition,
+    ) -> Self {
+        Self {
+            method: method.to_string(),
+            host: host.to_string(),
+            url: url.to_string(),
+            is_https,
+            disposition,
+            matched_rule: None,
+            list_id: None,
+            status_code: None,
+            cosmetic_applied: false,
+            process: None,
+        }
+    }
+}
+
 pub struct Telemetry {
     next_id: AtomicU64,
     total_requests: AtomicU64,
@@ -57,19 +94,19 @@ impl Telemetry {
         self.tx.subscribe()
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn record(
-        &self,
-        method: String,
-        host: String,
-        url: String,
-        is_https: bool,
-        disposition: TrafficDisposition,
-        matched_rule: Option<String>,
-        list_id: Option<String>,
-        status_code: Option<u16>,
-        cosmetic_applied: bool,
-    ) {
+    pub fn record(&self, record: EventRecord) {
+        let EventRecord {
+            method,
+            host,
+            url,
+            is_https,
+            disposition,
+            matched_rule,
+            list_id,
+            status_code,
+            cosmetic_applied,
+            process,
+        } = record;
         self.total_requests.fetch_add(1, Ordering::Relaxed);
         match disposition {
             TrafficDisposition::Allowed => {
@@ -114,6 +151,7 @@ impl Telemetry {
             list_id,
             status_code,
             cosmetic_applied,
+            process,
         };
 
         {
@@ -139,7 +177,9 @@ impl Telemetry {
     }
 
     pub fn recent_events(&self, limit: usize, domain_filter: Option<&str>) -> Vec<TrafficEvent> {
-        let filter = domain_filter.map(normalize_domain).filter(|s| !s.is_empty());
+        let filter = domain_filter
+            .map(normalize_domain)
+            .filter(|s| !s.is_empty());
         let recent = self.recent.read().unwrap();
         recent
             .iter()
@@ -169,15 +209,15 @@ impl Telemetry {
     }
 }
 
+/// Normalisiert `Host`, `Host:Port` und `[IPv6]:Port` zum reinen, kleingeschriebenen Host.
 pub fn normalize_domain(host: &str) -> String {
-    host.trim()
-        .trim_start_matches('[')
-        .split(']')
-        .next()
-        .unwrap_or(host)
-        .split(':')
-        .next()
-        .unwrap_or(host)
-        .trim_end_matches('.')
-        .to_ascii_lowercase()
+    let trimmed = host.trim();
+    let bare = if let Some(rest) = trimmed.strip_prefix('[') {
+        rest.split(']').next().unwrap_or(rest)
+    } else if trimmed.matches(':').count() > 1 {
+        trimmed // nackte IPv6-Adresse
+    } else {
+        trimmed.split(':').next().unwrap_or(trimmed)
+    };
+    bare.trim_end_matches('.').to_ascii_lowercase()
 }

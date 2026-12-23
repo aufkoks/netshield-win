@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use contracts::{
-    AppConfig, AppController, AppSettings, AppStatus, BypassEntry, CaStatus, DomainStats,
+    AppConfig, AppController, AppProfileState, AppSettings, AppStatus, BypassEntry, CaStatus, DomainStats,
     FilterListEntry, ListUpdateReport, TrafficEvent, UserRule,
 };
 use tauri::{AppHandle, Emitter, State, Wry};
@@ -193,6 +193,38 @@ pub async fn remove_bypass_domain(
 #[tauri::command]
 pub fn list_bypass_entries(state: State<'_, Arc<DesktopState>>) -> Result<Vec<BypassEntry>, String> {
     Ok(state.controller.list_bypass_entries())
+}
+
+#[tauri::command]
+pub fn list_app_profiles(
+    state: State<'_, Arc<DesktopState>>,
+) -> Result<Vec<AppProfileState>, String> {
+    Ok(state.controller.list_app_profiles())
+}
+
+#[tauri::command]
+pub async fn set_app_profile_enabled(
+    state: State<'_, Arc<DesktopState>>,
+    id: String,
+    enabled: bool,
+) -> Result<(), String> {
+    state
+        .controller
+        .set_app_profile_enabled(&id, enabled)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn remove_custom_list(
+    state: State<'_, Arc<DesktopState>>,
+    id: String,
+) -> Result<(), String> {
+    state
+        .controller
+        .remove_custom_list(&id)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

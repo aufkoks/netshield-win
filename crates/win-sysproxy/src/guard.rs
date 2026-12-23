@@ -64,8 +64,18 @@ pub fn recover_stale_backup(
     manager: &dyn SystemProxyManager,
     backup: &ProxyBackupStore,
 ) -> Result<bool, ContractError> {
-    let Some(record) = backup.load()? else {
-        return Ok(false);
+    let record = match backup.load() {
+        Ok(Some(record)) => record,
+        Ok(None) => return Ok(false),
+        Err(err) => {
+            // Unlesbares Backup: Der alte Zustand ist verloren, ein toter Proxy wäre schlimmer.
+            warn!(error = %err, "Proxy-Backup unlesbar — schalte lokalen Systemproxy ab");
+            if points_to_loopback(&manager.capture_snapshot()?) {
+                manager.emergency_disable()?;
+            }
+            backup.clear()?;
+            return Ok(true);
+        }
     };
 
     if record.active {
@@ -82,6 +92,13 @@ pub fn recover_stale_backup(
 
     backup.clear()?;
     Ok(false)
+}
+
+fn points_to_loopback(snapshot: &ProxySnapshot) -> bool {
+    snapshot
+        .proxy_server
+        .as_deref()
+        .is_some_and(|s| s.starts_with("127.0.0.1:") || s.contains("=127.0.0.1:"))
 }
 
 /// RAII-Guard für den Windows-Systemproxy.
@@ -103,7 +120,14 @@ impl ProxyGuard {
         bypass_list: &str,
         register_global: bool,
     ) -> Result<Self, ContractError> {
-        let snapshot = manager.capture_snapshot()?;
+        let mut snapshot = manager.capture_snapshot()?;
+        if snapshot.proxy_server.as_deref() == Some(addr.to_host_port().as_str()) {
+            // Rest eines früheren Laufs: Unsere eigene Adresse ist kein „ursprünglicher“ Proxy.
+            // Sie wiederherzustellen würde das Internet nach dem Beenden lahmlegen.
+            snapshot.proxy_enable = Some(0);
+            snapshot.proxy_server = None;
+            snapshot.proxy_override = None;
+        }
         backup.save_active(&snapshot)?;
 
         if let Err(err) = manager.enable_proxy(addr, bypass_list) {
@@ -132,6 +156,18 @@ impl ProxyGuard {
             restored,
             register_global,
         })
+    }
+
+    /// Tauscht die Ausnahmeliste bei laufendem Schutz aus.
+    pub fn update_bypass_list(
+        &self,
+        addr: LoopbackAddr,
+        bypass_list: &str,
+    ) -> Result<(), ContractError> {
+        if self.restored.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        self.manager.enable_proxy(addr, bypass_list)
     }
 
     pub fn snapshot(&self) -> &ProxySnapshot {

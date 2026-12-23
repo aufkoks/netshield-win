@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncWrite};
 
-use crate::{BypassEntry, CaStoreScope, ContractError};
+use crate::{BypassEntry, CaStoreScope, ContractError, HtmlTransformResult};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CaStatus {
@@ -58,6 +58,36 @@ pub trait DecryptedHttpBridge: Send + Sync {
         &self,
         req: BridgedHttpRequest,
     ) -> Result<BridgedHttpResponse, ContractError>;
+
+    /// Meldet eine an den Zielserver weitergeleitete Anfrage, sobald ihr Ergebnis feststeht.
+    /// `status` ist `None`, wenn der Zielserver nicht erreichbar war.
+    fn complete_request(
+        &self,
+        _method: &str,
+        _host: &str,
+        _url: &str,
+        _status: Option<u16>,
+        _cosmetic_applied: bool,
+    ) {
+    }
+
+    /// Ob HTML-Antworten überhaupt umgeschrieben werden (sonst werden sie direkt gestreamt).
+    fn wants_html(&self) -> bool {
+        false
+    }
+
+    fn transform_html(
+        &self,
+        _url: &str,
+        _content_type: &str,
+        _content_encoding: Option<&str>,
+        body: Vec<u8>,
+    ) -> HtmlTransformResult {
+        HtmlTransformResult::unchanged(body)
+    }
+
+    /// Meldet eine Verbindung, die trotz geplanter Prüfung unverändert durchgeleitet wurde.
+    fn record_tunnel(&self, _host: &str, _port: u16, _reason: &str) {}
 }
 
 #[async_trait]
@@ -73,15 +103,24 @@ pub trait BypassPolicy: Send + Sync {
     fn list_entries(&self) -> Vec<BypassEntry>;
     fn set_entries(&self, entries: Vec<BypassEntry>);
     fn record_pinning_failure(&self, host: &str);
+    /// Vergisst automatisch gelernte Ausnahmen für `host`.
+    fn forget_pinning_failure(&self, host: &str);
 }
 
 #[async_trait]
 pub trait ConnectHandler: Send + Sync {
+    /// Entscheidet vorab, ob eine Verbindung entschlüsselt oder durchgeleitet wird.
+    fn plan(&self, host: &str, port: u16) -> TlsDecision;
+
+    fn set_https_inspection(&self, _enabled: bool) {}
+
+    /// Führt die mit `plan` (oder vom Proxy strenger) getroffene Entscheidung aus.
     async fn handle_connect(
         &self,
         host: String,
         port: u16,
         client_stream: BoxedStream,
+        decision: TlsDecision,
         http_bridge: Arc<dyn DecryptedHttpBridge>,
     ) -> Result<(), ContractError>;
 }
