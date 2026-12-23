@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import type {
   AppConfig,
   AppProfile,
@@ -31,6 +32,27 @@ async function subscribe<T>(event: string, callback: (payload: T) => void): Prom
   if (isTauriRuntime()) return listen<T>(event, (e) => callback(e.payload));
   const { subscribeMock } = await import("./mockBackend");
   return subscribeMock(event, callback);
+}
+
+/** Fensterknöpfe der eigenen Titelleiste; im Browser ohne Wirkung. */
+export const appWindow = {
+  minimize: () => withWindow((w) => w.minimize()),
+  toggleMaximize: () => withWindow((w) => w.toggleMaximize()),
+  /** Blendet das Fenster aus, der Schutz läuft neben der Uhr weiter. */
+  close: () => withWindow((w) => w.close()),
+  /** Meldet sofort und nach jeder Größenänderung, ob das Fenster maximiert ist. */
+  onMaximizedChange(callback: (maximized: boolean) => void): () => void {
+    if (!isTauriRuntime()) return () => {};
+    const w = getCurrentWindow();
+    const report = () => void w.isMaximized().then(callback);
+    report();
+    const stop = w.onResized(report);
+    return () => void stop.then((off) => off());
+  },
+};
+
+function withWindow(action: (w: ReturnType<typeof getCurrentWindow>) => Promise<void>): void {
+  if (isTauriRuntime()) void action(getCurrentWindow());
 }
 
 export const desktopApi = {

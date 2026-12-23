@@ -17,6 +17,7 @@ import {
 import { Glass } from "@/components/Glass";
 import { NopaneLogo } from "@/components/NopaneLogo";
 import { NopaneProvider, useNopane } from "@/components/NopaneProvider";
+import { TitleBar } from "@/components/TitleBar";
 import { useI18n } from "@/i18n";
 import classes from "./AppShell.module.css";
 
@@ -39,15 +40,11 @@ function Frame({ children }: PropsWithChildren) {
   const s = t.settings;
 
   return (
-    <div className={classes.shell}>
+    <>
       <a href="#inhalt" className={classes.skip}>
         {t.skip}
       </a>
-      <header className={classes.top}>
-        <div className={classes.brand}>
-          <NopaneLogo size={34} />
-          Nopane
-        </div>
+      <TitleBar>
         {isPreview && <span className={classes.preview}>{t.preview}</span>}
         <Glass className={classes.search} rim={16} strength={70}>
           <UnstyledButton className={classes.searchButton} onClick={spotlight.open}>
@@ -55,7 +52,7 @@ function Frame({ children }: PropsWithChildren) {
             {t.search}
           </UnstyledButton>
         </Glass>
-      </header>
+      </TitleBar>
       <main id="inhalt" className={classes.main} tabIndex={-1}>
         {children}
       </main>
@@ -127,29 +124,32 @@ function Frame({ children }: PropsWithChildren) {
           })),
         ]}
       />
-    </div>
+    </>
   );
 }
 
 function Start({ error, retry }: { error: string | null; retry: () => void }) {
   const { t } = useI18n();
   return (
-    <div className={classes.start}>
-      <NopaneLogo size={64} />
-      {error ? (
-        <>
-          <Title order={1}>{t.noAnswer}</Title>
-          <Text c="dimmed" maw={460}>
-            {t.noAnswerHint} ({error})
-          </Text>
-          <Button variant="filled" onClick={retry}>
-            {t.retry}
-          </Button>
-        </>
-      ) : (
-        <Loader size="sm" aria-label={t.loading} />
-      )}
-    </div>
+    <>
+      <TitleBar />
+      <div className={classes.start}>
+        <NopaneLogo size={64} />
+        {error ? (
+          <>
+            <Title order={1}>{t.noAnswer}</Title>
+            <Text c="dimmed" maw={460}>
+              {t.noAnswerHint} ({error})
+            </Text>
+            <Button variant="filled" onClick={retry}>
+              {t.retry}
+            </Button>
+          </>
+        ) : (
+          <Loader size="sm" aria-label={t.loading} />
+        )}
+      </div>
+    </>
   );
 }
 

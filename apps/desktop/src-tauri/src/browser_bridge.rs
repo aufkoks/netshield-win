@@ -244,6 +244,31 @@ fn host_is_missing(manifest: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// Firefox kennt `background.service_worker` nicht und braucht `scripts`, Chromium zeigt bei
+/// `scripts` eine Warnung. Deshalb bekommt Firefox eine eigene Kopie mit angepasstem Manifest.
+fn write_firefox_extension(source: &Path, target: &Path) -> std::io::Result<()> {
+    copy_dir(source, target)?;
+    let mut manifest: Value =
+        serde_json::from_slice(&std::fs::read(source.join("manifest.json"))?)?;
+    let script = manifest["background"]["service_worker"].take();
+    manifest["background"] = json!({ "scripts": [script] });
+    std::fs::write(target.join("manifest.json"), format!("{manifest:#}\n"))
+}
+
+fn copy_dir(source: &Path, target: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(target)?;
+    for entry in std::fs::read_dir(source)? {
+        let entry = entry?;
+        let to = target.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir(&entry.path(), &to)?;
+        } else {
+            std::fs::copy(entry.path(), to)?;
+        }
+    }
+    Ok(())
+}
+
 /// Meldet den Host bei einem Browser an und öffnet alles, was für die Installation nötig ist.
 pub fn install_extension(browser_id: &str) -> Result<(), String> {
     let browser = BROWSERS
@@ -265,6 +290,14 @@ pub fn install_extension(browser_id: &str) -> Result<(), String> {
     } else {
         let dir = find_extension_dir()
             .ok_or("Der Ordner mit der Erweiterung fehlt. Bitte Nopane neu installieren.")?;
+        let dir = if browser.is_firefox() {
+            let copy = default_app_data_dir().join("firefox-extension");
+            write_firefox_extension(&dir, &copy)
+                .map_err(|e| format!("{} konnte nicht geschrieben werden: {e}", copy.display()))?;
+            copy
+        } else {
+            dir
+        };
         // `/select` zeigt den Ordner selbst an, damit man ihn in den Browser ziehen kann.
         Command::new("explorer.exe")
             .raw_arg(format!("/select,\"{}\"", dir.display()))
@@ -310,6 +343,24 @@ mod tests {
             manifest["browser_specific_settings"]["gecko"]["id"],
             FIREFOX_EXTENSION_ID
         );
+    }
+
+    #[test]
+    fn firefox_gets_its_own_copy_of_the_extension() {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../chrome-extension");
+        let target = std::env::temp_dir().join(format!("nopane-firefox-{}", std::process::id()));
+        // Zweimal, weil „Einrichten“ mehrfach geklickt werden kann.
+        for _ in 0..2 {
+            write_firefox_extension(&source, &target).unwrap();
+        }
+        let read = |dir: &Path| -> Value {
+            serde_json::from_slice(&std::fs::read(dir.join("manifest.json")).unwrap()).unwrap()
+        };
+        assert_eq!(read(&source)["background"], json!({ "service_worker": "background.js" }));
+        assert_eq!(read(&target)["background"], json!({ "scripts": ["background.js"] }));
+        assert!(target.join("background.js").is_file());
+        assert!(target.join("_locales/de/messages.json").is_file());
+        std::fs::remove_dir_all(&target).unwrap();
     }
 
     #[test]

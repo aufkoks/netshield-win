@@ -62,8 +62,8 @@ html:root[data-mantine-color-scheme="light"] {
 html,
 body {
   min-height: 100%;
-  /* Per Tastatur angesprungene Elemente nicht hinter der unteren Leiste verstecken. */
-  scroll-padding: 24px 0 110px;
+  /* Per Tastatur angesprungene Elemente nicht hinter den Leisten verstecken. */
+  scroll-padding: 90px 0 110px;
   -webkit-font-smoothing: antialiased;
 }
 

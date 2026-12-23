@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Nopane",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "__MSG_description__",
   "default_locale": "en",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4i3OwcYzn4Qn6sQiiuxUZfqPEMyvs86wyUsVc9gvVEUTd8+QE6PrZIQ3M7lwoSWMF/5xWoVX/VNvN3UAtUMjr1yBkK4UmYmZrpL9y5yC8ICZjut5HgOz7ONLlUUbXFKXdcDKvtGDIWtRruZGePt/Ix+8FcV1K0mASue+TWJcJel3If4fUsHyoxI1u4ZhldMXIry3OBYXSCJIvwjpMupOjYZWltBXwMb/AEMD+sOPHaZeLnO4P3ID4t84PXbzTmaGPcG6rXFb1QhKugrM0J7vdfqtefvkjmmziSP71qRj/3KEgd1efo7UgsPs0SEfislmxbqhw2GlyYHS8M7NUucBeQIDAQAB",
@@ -22,10 +22,7 @@
     "storage"
   ],
   "background": {
-    "service_worker": "background.js",
-    "scripts": [
-      "background.js"
-    ]
+    "service_worker": "background.js"
   },
   "action": {
     "default_popup": "popup.html",

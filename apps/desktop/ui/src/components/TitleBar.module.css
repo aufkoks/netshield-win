@@ -1,0 +1,85 @@
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  user-select: none;
+}
+
+/* Weicher Übergang statt harter Kante, wenn Inhalt unter der Leiste durchscrollt. */
+.bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -14px;
+  z-index: -1;
+  backdrop-filter: blur(16px);
+  mask: linear-gradient(#000 70%, transparent);
+  pointer-events: none;
+}
+
+:global(html[data-calm]) .bar::before {
+  background: var(--mantine-color-body);
+}
+
+.inner {
+  /* Platz für die Fensterknöpfe; in breiten Fenstern liegen sie neben dem Inhalt. */
+  --controls: max(0px, 132px - max(0px, (100vw - 1500px) / 2));
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 14px calc(32px + var(--controls)) 14px 32px;
+}
+
+.brand {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.brand > * {
+  pointer-events: none;
+}
+
+.grip {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1000;
+  height: 12px;
+}
+
+.controls {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 1001;
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 24px;
+}
+
+.control {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 38px;
+  border-radius: 19px;
+}
+
+.control:hover {
+  background: var(--ns-pill);
+}
+
+.control[data-close]:hover {
+  background: var(--mantine-color-coral-6);
+  color: #ffffff;
+}
+
+/* „Kopieren“ zeigt gespiegelt genau die zwei Rahmen von „Verkleinern“. */
+.restore {
+  transform: scaleY(-1);
+}
